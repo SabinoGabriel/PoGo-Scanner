@@ -36,7 +36,11 @@ class Store private constructor(context: Context) : SQLiteOpenHelper(context, "c
             .use { c -> generateSequence { if (c.moveToNext()) read(c) else null }.filter { it.matches(s) }.toList() }
             .let { found -> found.firstOrNull { it.species == s.species && it.shadow == s.shadow } ?: found.firstOrNull() }
         if (same == null) return insert(s) to true
-        if (same.species.isNotEmpty() || s.species.isEmpty()) return same to false
+        if (same.species.isNotEmpty() || s.species.isEmpty()) {
+            // Renamed in the game: keep the name that is on the screen now.
+            val current = if (same.nameRead == s.nameRead) same else same.copy(nameRead = s.nameRead).also(::update)
+            return current to false
+        }
         val fixed = same.copy(species = s.species, level = s.level)
         update(fixed)
         return fixed to false
@@ -135,8 +139,10 @@ object Csv {
                 require(listOf(iv.atk, iv.def, iv.sta).all { it in 0..15 } && (c[2].isEmpty() || c[2] in dex.byId))
                 val time = c[0].toLong()
                 val uid = optional("pokemon_id").ifBlank { Schema.legacyUid(time, c[4].toInt(), c[5].toInt(), iv) }
+                val known = Store.movesOf(optional("golpe_agil"), optional("golpes_carregados"))
+                    ?.takeIf { m -> dex.byId[c[2]]?.allows(m) == true }
                 Scan(0, time, c[1].removePrefix("'"), c[2], c[4].toInt(), c[5].toInt(), iv, c[10].toDouble(), c[11] == "sim",
-                    Store.movesOf(optional("golpe_agil"), optional("golpes_carregados"))?.takeIf { m -> (m.charged + m.fast).all { it in dex.moves } }, uid)
+                    known, uid)
             } catch (e: RuntimeException) { null }
         }
         return scans to lines.size - 1 - scans.size

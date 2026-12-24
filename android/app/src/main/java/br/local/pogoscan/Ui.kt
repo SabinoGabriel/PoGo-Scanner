@@ -25,6 +25,80 @@ fun Context.label(str: String, size: Int, color: String, bold: Boolean = false) 
 }
 fun Context.toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
+fun EditText.onChange(run: () -> Unit) = addTextChangedListener(object : android.text.TextWatcher {
+    override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+    override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+    override fun afterTextChanged(s: android.text.Editable?) = run()
+})
+
+/** Both kinds of name, the PvP minimum and the league letters, with a live preview. */
+fun Activity.editNames(app: App, onClose: () -> Unit = {}) {
+    val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), 0, dp(20), 0) }
+    fun title(s: String) = box.addView(label(s, 16, "#103D38", true).apply { setPadding(0, dp(14), 0, 0) })
+    fun note(s: String) = box.addView(label(s, 13, "#103D38"))
+    fun preview() = label("", 15, "#116959", true).also { box.addView(it) }
+    fun field(models: List<Pair<String, String>>, value: String): EditText {
+        val field = EditText(this).apply { setText(value); isSingleLine = true }
+        var picker: Spinner? = null
+        picker = box.spinner(listOf("Escolher um modelo pronto") + models.map { it.first }) {
+            val i = picker?.selectedItemPosition ?: 0
+            if (i > 0) field.setText(models[i - 1].second)
+        }
+        box.addView(field)
+        return field
+    }
+
+    title("Nome normal")
+    val normal = field(listOf("Nome e IV pequeno" to "{nome}{iv^}", "Nome e IV" to "{nome}{iv}", "Forma e IV pequeno" to "{nome}{forma}{iv^}",
+        "Ataque, defesa e PS" to "{nome}{adp}", "Sombroso, forma e IV" to "{nome}{s}{forma}{iv^}"), app.template)
+    val normalPreview = preview()
+
+    title("Nome de PvP")
+    note("Usa o nome da evolução em que o IV é bom.")
+    val pvp = field(listOf("Nome, IV pequeno, liga e PvP" to PvpNames.DEFAULT, "Nome, liga e PvP" to "{nome}{liga}{pvp}",
+        "Nome, liga e PvP pequeno" to "{nome}{liga}{pvp^}", "Nome, liga e posição" to "{nome}{liga}{pos}"), app.pvpTemplate)
+    val circled = Switch(this).apply { text = "Liga em círculo: Ⓖ Ⓤ Ⓜ"; textSize = 15f; isChecked = app.circledLeague }
+    box.addView(circled)
+    val pvpPreview = preview()
+
+    title("Mínimo de PvP")
+    note("Se nenhuma liga passar do mínimo, a evolução final de cada liga aparece com o aviso \"abaixo do mínimo\".")
+    val limit = label("", 14, "#103D38").also { box.addView(it) }
+    val slider = SeekBar(this).apply { max = 100; progress = app.nameMinimum; contentDescription = "Mínimo de PvP" }
+    box.addView(slider, LinearLayout.LayoutParams(-1, dp(44)))
+    note("Códigos: {nome} · {iv} ou {iv^} · {adp} · {nv} nível · {forma} · {s} sombroso.\nPvP: {liga} · {pvp} ou {pvp^} melhor que X% · " +
+        "{pos} posição. No nome normal, estes usam a evolução e a liga em que o IV é melhor.\n\nComece com {nome}, para o app reconhecer o Pokémon depois. Teste os símbolos em um Pokémon antes de usar em todos.")
+
+    fun refresh() {
+        val sample = app.dex.byId.getValue("charmander")
+        val iv = Ivs(0, 13, 15)
+        val name = PvpNames.normal(app.calc, sample, iv, 10.0, false, circled.isChecked, normal.text.toString()).nickname
+        normalPreview.text = "Charmander 0/13/15: $name  (${name.length}/${Advisor.NAME_LIMIT})"
+        val best = PvpNames.choices(app.calc, sample, iv, 10.0, false, 0, circled.isChecked, pvp.text.toString())
+            .first { "Charizard · ${League.ULTRA.title}" in it.description }.nickname
+        pvpPreview.text = "Mesmo Charmander na Ultraliga: $best  (${best.length}/${Advisor.NAME_LIMIT})"
+        limit.text = minimumText(slider.progress)
+    }
+    normal.onChange(::refresh)
+    pvp.onChange(::refresh)
+    circled.setOnCheckedChangeListener { _, _ -> refresh() }
+    slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+        override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) = refresh()
+        override fun onStartTrackingTouch(bar: SeekBar) = Unit
+        override fun onStopTrackingTouch(bar: SeekBar) = Unit
+    })
+    refresh()
+    AlertDialog.Builder(this).setTitle("Nomes para copiar").setView(ScrollView(this).apply { addView(box) })
+        .setPositiveButton("Salvar") { _, _ ->
+            app.template = normal.text.toString().trim().ifEmpty { "{nome}{iv^}" }
+            app.pvpTemplate = pvp.text.toString().trim().ifEmpty { PvpNames.DEFAULT }
+            app.circledLeague = circled.isChecked
+            app.nameMinimum = slider.progress
+            onClose()
+        }.setNegativeButton("Cancelar", null).show()
+}
+fun minimumText(minimum: Int) = "Melhor que $minimum% das combinações (até a ${PvpNames.lastPosition(minimum)}ª posição de 4096)"
+
 /** Column inside the visible area, with the title of the screen. */
 fun Activity.column(title: String): LinearLayout {
     val column = LinearLayout(this).apply {

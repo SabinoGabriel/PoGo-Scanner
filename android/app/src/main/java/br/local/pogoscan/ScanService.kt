@@ -253,9 +253,7 @@ class ScanService : Service() {
         older.take(3).forEach { old -> row(listOf("Comparar com ${app.report.title(old)} PC ${old.cp}" to { confirmGrowth(old) })) }
         val actions = mutableListOf<Pair<String,()->Unit>>()
         found.species?.let { s -> actions += "Copiar nome" to {
-            val name = app.nickname(s,r.ivs!!,found.levels.first(),shadow)
-            app.copy(name)
-            toast("Copiado: $name")
+            chooseNickname(s, r.ivs!!, found.levels.first())
         } }
         if (r.complete && saved == null) actions += "Salvar" to { save(); showCard() }
         if (repeated) actions += "É outro" to {
@@ -274,9 +272,67 @@ class ScanService : Service() {
             showCard()
         }
         if (!compact && saved != null && found.species != null) actions += "Ler golpes" to { waitForMoves() }
+        if (!compact && found.species != null) actions += "Mínimo de PvP" to { adjustMinimum() }
         actions += "Fechar" to { render(null) }
         actions.chunked(3).forEach(::row)
     }
+    private fun chooseNickname(s: Species, ivs: Ivs, level: Double) {
+        val choices = app.nameChoices(s, ivs, level, shadow)
+        if (choices.size == 1) {
+            // Nothing to choose: one tap is enough.
+            app.copy(choices[0].nickname)
+            toast("Copiado: ${choices[0].nickname}")
+            return
+        }
+        paused = true
+        render("${s.label} · IV ${ivs.percent}%\nQual nome copiar?")
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        for (choice in choices) {
+            list.addView(label(choice.preview, 14, "#103D38", true).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(5), dp(8), dp(5), dp(8))
+                background = block("#DDF3EA", 10)
+                setOnClickListener {
+                    app.copy(choice.nickname)
+                    paused = false
+                    showCard()
+                    toast("Copiado: ${choice.nickname}")
+                }
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
+        }
+        val scroll = ScrollView(this).apply { addView(list); isScrollbarFadingEnabled = false }
+        val maxHeight = wm.maximumWindowMetrics.bounds.height() * 42 / 100
+        list.measure(View.MeasureSpec.makeMeasureSpec(dp(300), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        buttons.addView(scroll, LinearLayout.LayoutParams(-1, minOf(maxHeight, list.measuredHeight)))
+        row(listOf("Mínimo de PvP" to { adjustMinimum() },
+            "Voltar" to { paused = false; showCard() }))
+    }
+
+    private fun adjustMinimum() {
+        paused = true
+        var value = app.nameMinimum
+        render(minimumText(value))
+        val slider = SeekBar(this).apply {
+            max = 100
+            progress = value
+            contentDescription = "Mínimo de PvP"
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar, now: Int, fromUser: Boolean) {
+                    value = now
+                    text.text = "Oferecer nome de PvP a partir de:\n" + minimumText(now)
+                }
+                override fun onStartTrackingTouch(bar: SeekBar) = Unit
+                override fun onStopTrackingTouch(bar: SeekBar) = Unit
+            })
+        }
+        buttons.addView(slider, LinearLayout.LayoutParams(-1, dp(44)))
+        row(listOf(-1, 1).map { step -> (if (step < 0) "−1" else "+1") to { slider.progress = value + step } } +
+            listOf(80, 90, 95, 99).map { "$it%" to { slider.progress = it } })
+        fun back() { paused = false; showCard() }
+        row(listOf("Cancelar" to ::back, "Salvar" to { app.nameMinimum = value; back() }))
+    }
+
     private fun confirmGrowth(old:Scan) {
         val new = saved ?: return
         paused=true
@@ -394,6 +450,7 @@ class ScanService : Service() {
             busy=true
             recognize(bitmap,bars,own=true) { reading,looksShadow ->
                 busy=false
+                if (paused || movesFor != null) return@recognize
                 // Two equal readings in a row before saving anything.
                 if (reading != null && reading == pendingRaw) {
                     doneSignature=now

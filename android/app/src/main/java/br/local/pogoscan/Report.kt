@@ -69,7 +69,7 @@ class Report(private val calc: Calc, private val advisor: Advisor) {
             val score = t.score(league, e.shadow)
             if (r != null) {
                 val c = calc.cost(e.level, r.level, e.shadow)
-                out.append("${t.label} · ${league.title}: nº ${r.position} (${num(r.percent)}%), PC ${r.cp} no nível ${num(r.level)}")
+                out.append("${t.label} · ${league.title}: nº ${r.position} (melhor que ${r.betterThan}%), PC ${r.cp} no nível ${num(r.level)}")
                 if (score > 0) out.append(", espécie ${score(t, league, e.shadow)}")
                 out.append("\n   custo: ${c.dust} poeira, ${c.candy} doces, ${c.xl} doces GG\n")
             }
@@ -158,11 +158,11 @@ class Report(private val calc: Calc, private val advisor: Advisor) {
     fun raid(results: List<RaidResult>, boss: Boss, weather: Weather, friendship: Double, mode: RaidMode): String {
         if (results.isEmpty()) return empty(mode)
         val team = results.take(6)
-        val seconds = boss.tier.hp / (team.sumOf { it.dps } / team.size * .85)
-        val out = StringBuilder("Os 6 primeiros, sozinhos: ${seconds.toInt()} s de ${boss.tier.seconds} s disponíveis, " +
-            "cerca de ${kotlin.math.ceil(seconds / boss.tier.seconds).toInt()} treinador(es). Estimativa, sem contar esquivas.\n")
+        val share = calc.damageInTime(team, boss.tier) / boss.tier.hp
+        val out = StringBuilder((if (team.size < 6) "⚠ Equipe incompleta: ${team.size} de 6.\n" else "") +
+            "Sozinha, esta equipe tira ${(share * 100).toInt()}% da vida do chefe no tempo. Cerca de ${kotlin.math.ceil(1 / share).toInt()} treinador(es) iguais. Estimativa, sem contar esquivas.\n")
         val guessed = if (mode == RaidMode.CURRENT) team.count { it.attacker.moves == null } else 0
-        if (guessed > 0) out.append("⚠ $guessed destes 6 estão com golpes estimados.\n")
+        if (guessed > 0) out.append("⚠ $guessed dos ${team.size} primeiros estão com golpes estimados.\n")
         out.append("\n").append(list(results, mode) { r ->
             val steps = calc.breakpoints(r, boss, weather, friendship).drop(1)
             if (steps.isEmpty()) "" else "   ganha dano: " + steps.take(3).joinToString(", ") { "nv ${num(it.first)} (${it.second})" } + "\n"
@@ -187,11 +187,11 @@ class Report(private val calc: Calc, private val advisor: Advisor) {
     private fun csv(header: String, rows: List<List<Any>>) =
         rows.joinToString("\r\n", "\uFEFF$header\r\n", "\r\n") { r -> r.joinToString(";") { if (it is Double) num(it) else Csv.quote("$it") } }
 
-    fun pvpCsv(all: List<Scan>) = csv("pokemon_id;pokemon;pc_atual;iv;nivel_atual;forma_final;liga;posicao_iv;percentual;nota_especie;nota_estimada;nivel_ideal;pc_ideal;poeira;doces;doces_gg",
+    fun pvpCsv(all: List<Scan>) = csv("pokemon_id;pokemon;pc_atual;iv;nivel_atual;forma_final;liga;posicao_iv;percentual;nota_especie;nota_estimada;nivel_ideal;pc_ideal;poeira;doces;doces_gg;melhor_que_percentual",
         all.flatMap { e -> dex.byId[e.species]?.let { dex.line(it) }.orEmpty().flatMap { t -> League.values().mapNotNull { l ->
             calc.rank(t, e.ivs, l, e.level)?.let { r ->
                 val c = calc.cost(e.level, r.level, e.shadow)
-                listOf(e.uid, title(e), e.cp, "${e.ivs}", e.level, t.label, l.title, r.position, r.percent, t.score(l, e.shadow), if (t.borrowedScore(l, e.shadow)) "sim" else "nao", r.level, r.cp, c.dust, c.candy, c.xl)
+                listOf(e.uid, title(e), e.cp, "${e.ivs}", e.level, t.label, l.title, r.position, r.percent, t.score(l, e.shadow), if (t.borrowedScore(l, e.shadow)) "sim" else "nao", r.level, r.cp, c.dust, c.candy, c.xl, r.betterThan)
             } } } })
 
     /** [limit] per type; the position counts confirmed and estimated moves together. */

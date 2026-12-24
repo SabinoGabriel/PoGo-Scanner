@@ -16,7 +16,7 @@ class App private constructor(private val context: Context) {
         get() = prefs.getBoolean("auto", true)
         set(v) = prefs.edit().putBoolean("auto", v).apply()
     var template: String
-        get() = prefs.getString("modelo", null) ?: "{nome}{iv}"
+        get() = prefs.getString("modelo", null) ?: "{nome}{iv^}"
         set(v) = prefs.edit().putString("modelo", v).apply()
     var minPercent: Int
         get() = prefs.getInt("iv", 91)
@@ -33,8 +33,19 @@ class App private constructor(private val context: Context) {
     val advisor get() = Advisor(calc, minPercent, maxRank)
     val report get() = Report(calc, advisor)
 
-    fun nickname(s: Species, ivs: Ivs, level: Double, shadow: Boolean, model: String = template) = Advisor.nickname(model, s, ivs,
-        level, League.values().map { calc.peak(s, ivs, it, level, shadow)?.second?.position }, shadow)
+    var pvpTemplate: String
+        get() = prefs.getString("modelo_pvp", null) ?: PvpNames.DEFAULT
+        set(v) = prefs.edit().putString("modelo_pvp", v).apply()
+    /** PvP names are offered from this percentage of combinations beaten. */
+    var nameMinimum: Int
+        get() = prefs.getInt("nome_pvp_melhor_que", 90)
+        set(v) = prefs.edit().putInt("nome_pvp_melhor_que", v.coerceIn(0, 100)).apply()
+    var circledLeague: Boolean
+        get() = prefs.getBoolean("apelido_liga_circulo", true)
+        set(value) = prefs.edit().putBoolean("apelido_liga_circulo", value).apply()
+
+    fun nameChoices(s: Species, ivs: Ivs, level: Double, shadow: Boolean) =
+        PvpNames.all(calc, s, ivs, level, shadow, nameMinimum, circledLeague, template, pvpTemplate)
 
     fun copy(text: String) = context.getSystemService(ClipboardManager::class.java)
         .setPrimaryClip(ClipData.newPlainText("IV de bolso", text))

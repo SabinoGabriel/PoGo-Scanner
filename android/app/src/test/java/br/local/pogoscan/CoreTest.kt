@@ -20,6 +20,91 @@ class CoreTest {
 
     private val none = listOf<Int?>(null, null, null)
 
+    private fun names(id: String, iv: Ivs, minimum: Int, model: String = PvpNames.DEFAULT, circled: Boolean = true, level: Double = 10.0) =
+        PvpNames.choices(calc, s(id), iv, level, false, minimum, circled, model)
+
+    @Test fun ordinaryBergmiteGetsNoPvpName() {
+        val iv = Ivs(6, 4, 12)
+        val rank = calc.rank(s("avalugg"), iv, League.ULTRA)!!
+        assertTrue(rank.percent > 95) // the measure that misled: over half of all combinations pass 95% here
+        assertEquals(2192, rank.position)
+        assertEquals(46, rank.betterThan)
+        assertTrue(names("bergmite", iv, 90).isEmpty())
+        assertTrue(names("bergmite", iv, 95).isEmpty())
+    }
+
+    @Test fun ordinaryBergmiteStillGetsCompleteNames() {
+        val iv = Ivs(6, 4, 12)
+        for (normal in listOf("{nome}{iv}{liga}{pvp}", "{Nome}{iv}{ liga }{PVP}", "{nome}{iv^}")) for (circled in listOf(true, false)) {
+            val all = PvpNames.all(calc, s("bergmite"), iv, 10.0, false, 90, circled, normal, PvpNames.DEFAULT)
+            println("Bergmite $normal: " + all.joinToString(" | ") { it.preview.replace("\n", " = ") })
+            assertTrue(all.none { '{' in it.nickname || '}' in it.nickname || it.nickname.length > 12 })
+            assertEquals(3, all.count { "abaixo do mínimo" in it.description })
+            assertTrue(all.drop(1).all { it.nickname.startsWith("Aval") })
+            val first = all[0].nickname
+            if (PvpNames.usesLeague(normal)) assertTrue(first, Regex("Avalu?g*49.\\d{1,3}").matches(first)) else assertEquals("Bergmite⁴⁹", first)
+            for (choice in all) assertEquals(choice.nickname, "bergmite", dex.identify(raw("bergmite", 10.0, iv, choice.nickname)).species?.id)
+        }
+        assertEquals("Bergmite49", Advisor.nickname("{nome}{iv}{errado}", s("bergmite"), iv, 10.0, listOf(1, 1, 1), false))
+    }
+
+    @Test fun everySpeciesGetsAnEvolutionLeagueAndPvpValue() {
+        for (sp in dex.all.filter { !it.mega }.filterIndexed { i, _ -> i % 20 == 0 }) {
+            val name = PvpNames.normal(calc, sp, Ivs(6, 4, 12), 1.0, false, true, "{nome}{iv}{liga}{pvp}").nickname
+            assertTrue("${sp.id}: $name", Regex(".{2,}49[ⒼⓊⓂ]\\d{1,3}").matches(name) && name.length <= 12)
+        }
+    }
+
+    @Test fun charmanderNamedAfterCharizard() {
+        val iv = Ivs(0, 13, 15)
+        val best = calc.rank(s("charizard"), iv, League.ULTRA)!!
+        println("Charizard UL $iv: ${best.position}º, melhor que ${best.betterThan}%")
+        val pick = names("charmander", iv, 95).single { "Charizard · Ultraliga" in it.description }
+        assertEquals("Chariz⁶²Ⓤ${best.betterThan}".length, pick.nickname.length)
+        assertTrue(pick.nickname, pick.nickname.startsWith("Chariz") && pick.nickname.endsWith("⁶²Ⓤ${best.betterThan}"))
+        // Whatever the model, the renamed Pokemon is still recognized at every stage.
+        for (model in listOf(PvpNames.DEFAULT, "{nome}{liga}{pvp}", "{nome}{liga}{pvp^}", "{nome}{liga}{pos}")) for (circled in listOf(true, false)) {
+            val name = names("charmander", iv, 95, model, circled).single { "Charizard · Ultraliga" in it.description }.nickname
+            assertTrue(name, name.length <= 12)
+            for (stage in listOf("charmander", "charmeleon", "charizard")) for (read in listOf(name, java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKC)))
+                assertEquals("$read em $stage", stage, dex.identify(raw(stage, 10.0, iv, read)).species?.id)
+        }
+        assertEquals("charmander", dex.identify(raw("charmander", 10.0, iv, "Chari62UL100")).species?.id) // name of version 0.4.2
+    }
+
+    @Test fun pvpMinimum() {
+        assertEquals(410, PvpNames.lastPosition(90))
+        assertEquals(1, PvpNames.lastPosition(100))
+        assertEquals(4096, PvpNames.lastPosition(0))
+        assertEquals(100, PvpRank(1, 1.0, 1, 100.0).betterThan)
+        assertEquals(99, PvpRank(2, 1.0, 1, 99.9).betterThan)
+        for (minimum in 0..100) assertTrue(PvpRank(PvpNames.lastPosition(minimum), 1.0, 1, 0.0).betterThan >= minimum)
+        val iv = Ivs(0, 15, 14)
+        assertTrue(names("eevee", iv, 0).size > names("eevee", iv, 90).size)
+        assertTrue(names("eevee", iv, 0).all { it.nickname.length <= 12 })
+        assertTrue(names("eevee", iv, 0).any { it.description.startsWith("Umbreon") })
+    }
+
+    @Test fun twoOfTheSameSpeciesCanFillTwoRoles() {
+        val eevees = listOf(scan(1, "eevee", 10.0, Ivs(0, 15, 15)), scan(2, "eevee", 10.0, Ivs(0, 14, 15)))
+        val team = calc.team(eevees + scan(3, "azumarill", 10.0, Ivs(0, 15, 15)), League.GREAT)
+        assertEquals(3, team.map { it.first.id }.distinct().size)
+        assertEquals(3, team.map { it.second.dex }.distinct().size)
+    }
+
+    @Test fun incompleteRaidTeamIsNotCountedAsSix() {
+        val boss = Boss(s("charizard"), Tier.FIVE)
+        val all = calc.counters((1L..6).map { Attacker(s("tyranitar"), Ivs(15, 15, 15), 40.0, scan = scan(it, "tyranitar", 40.0, Ivs(15, 15, 15))) }, boss)
+        assertTrue(calc.damageInTime(all.take(1), boss.tier) < calc.damageInTime(all, boss.tier))
+        assertTrue(calc.damageInTime(all, boss.tier) <= all[0].dps * boss.tier.seconds + 1)
+        assertTrue(Report(calc, advisor).raid(all.take(2), boss, Weather.NONE, 1.0, RaidMode.CURRENT).contains("2 de 6"))
+    }
+
+    @Test fun importDropsImpossibleMoves() {
+        val e = scan(1, "eevee", 20.0, Ivs(1, 2, 3)).copy(moves = Moves("EMBER", listOf("ICE_BEAM")), uid = "x")
+        assertNull(Csv.read(Csv.write(listOf(e), dex) { emptyList() }, dex).first.single().moves)
+    }
+
     @Test fun repeatedNumbers() {
         val kanto = scan(1, "vulpix", 20.0, Ivs(1, 2, 3))
         assertTrue(kanto.matches(kanto.copy(id = 0, time = 9)))
@@ -220,7 +305,7 @@ class CoreTest {
         println("Dragão: " + calc.byType(calc.attackers(emptyList(), RaidMode.IDEAL), "dragon").take(5).joinToString { it.attacker.species.label })
         assertEquals("248,246&pc${weak.cp},pc${young.cp}&ps${weak.hp},ps${young.hp}", Advisor.teamSearch(listOf(weak, young), dex))
         assertTrue(report.raidCsv(listOf(weak, young)).lines().size > 2)
-        assertTrue(report.pvpCsv(listOf(weak, young)).lines().all { it.isEmpty() || it.count { c -> c == ';' } == 15 })
+        assertTrue(report.pvpCsv(listOf(weak, young)).lines().all { it.isEmpty() || it.count { c -> c == ';' } == 16 })
         assertTrue(report.compare(young, listOf(weak, young)).contains("▶ Larvitar"))
     }
 

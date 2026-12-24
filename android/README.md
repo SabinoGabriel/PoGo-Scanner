@@ -24,6 +24,12 @@ Para atualizar, instale o APK novo por cima do antigo. Não desinstale, ou a col
 - **Exportar:** `colecao.csv`, `pvp.csv` e `reides.csv`. A coluna `pokemon_id` é a mesma nos três e não muda ao fortalecer, evoluir ou restaurar o backup. CSVs antigos continuam aceitos.
 - **Pokédex, Reides e Montar time PvP:** funcionam sem a captura.
 
+## Nomes para copiar
+
+**Copiar nome** oferece o nome normal e um nome de PvP para cada evolução e liga em que o IV é bom. Um Charmander 0/13/15 pode ser copiado como `Chariz⁶²Ⓤ100`: Charizard, IV 62%, Ultraliga, melhor que 100% das combinações. Se nenhuma liga passar do mínimo, a evolução final de cada liga ainda é oferecida, com o aviso "abaixo do mínimo". Os códigos `{liga}`, `{pvp}` e `{pos}` também funcionam no nome normal: ele usa a evolução e a liga em que o IV é melhor. A espécie salva continua sendo a que foi lida, e o app reconhece o Charmander com nome de Charizard.
+
+O mínimo compara a **posição** entre as 4096 combinações de IV: 90% são as 410 melhores. Ele não usa o produto dos atributos, que passa de 95% até para IVs ruins. Os modelos, o mínimo e as letras das ligas ficam em **Nomes para copiar**, na tela inicial. O mínimo também muda no cartão, em **Mais > Mínimo de PvP**.
+
 ## Limites
 
 - Sombrosos: marque no botão **Sombroso** do cartão. O app não reconhece brilhantes, sortudos, trajes nem o clima.

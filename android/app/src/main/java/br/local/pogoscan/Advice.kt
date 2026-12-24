@@ -112,18 +112,25 @@ class Advisor(private val calc: Calc, private val minPercent: Int = 91, private 
 
         private const val CIRCLED = "⓪①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮"
         private const val RAISED = "⁰¹²³⁴⁵⁶⁷⁸⁹"
+        fun raised(value: Int) = value.toString().map { RAISED[it - '0'] }.joinToString("")
         private val REGION = mapOf("Alola" to "Ⓐ", "Galar" to "Ⓖ", "Hisui" to "Ⓗ", "Paldea" to "Ⓟ")
+
+        private val CODE = Regex("\\{[^{}]*\\}")
+        /** Accepts codes typed with capitals or spaces, such as "{Nome}". */
+        fun tidy(template: String) = CODE.replace(template) { it.value.lowercase().replace(" ", "") }
 
         /** Fills the template and shortens the species name so the result fits in the game's limit. */
         fun nickname(template: String, s: Species, ivs: Ivs, level: Double, ranks: List<Int?>, shadow: Boolean): String {
             // "Alola" is also the home region of Alolan species; only real variants get the letter.
             val region = if (s.id.endsWith("_alolan") || s.form != "Alola") REGION[s.form].takeIf { "_" in s.id } else null
-            val rest = template.replace("{iv}", "${ivs.percent}")
-                .replace("{iv^}", "${ivs.percent}".map { RAISED[it - '0'] }.joinToString(""))
+            val rest = tidy(template).replace("{iv}", "${ivs.percent}")
+                .replace("{iv^}", raised(ivs.percent))
                 .replace("{adp}", listOf(ivs.atk, ivs.def, ivs.sta).map { CIRCLED[it] }.joinToString(""))
                 .replace("{a}", "${ivs.atk}").replace("{d}", "${ivs.def}").replace("{p}", "${ivs.sta}")
                 .replace("{nv}", "${level.toInt()}").replace("{forma}", region ?: "").replace("{s}", if (shadow) "★" else "")
                 .replace("{gl}", ranks[0]?.toString() ?: "").replace("{ul}", ranks[1]?.toString() ?: "").replace("{lm}", ranks[2]?.toString() ?: "")
+                // A code that does not exist must not end up in the name nor take its room.
+                .let { filled -> CODE.replace(filled) { if (it.value == "{nome}") it.value else "" } }
             val room = (NAME_LIMIT - rest.replace("{nome}", "").length).coerceAtLeast(0)
             return rest.replaceFirst("{nome}", s.name.take(room).trim()).replace("{nome}", "").take(NAME_LIMIT)
         }

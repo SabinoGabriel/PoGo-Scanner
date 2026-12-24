@@ -6,7 +6,14 @@ enum class League(val title: String, val short: String, val cap: Int) {
     GREAT("Grande Liga", "GL", 1500), ULTRA("Ultraliga", "UL", 2500), MASTER("Liga Mestra", "LM", Int.MAX_VALUE)
 }
 
-class PvpRank(val position: Int, val level: Double, val cp: Int, val percent: Double)
+/**
+ * [percent] is the stat product relative to the best one. It is high for almost everybody (often above 95%),
+ * so it must not be used to tell good IVs from bad ones: [betterThan] is the measure for that.
+ */
+class PvpRank(val position: Int, val level: Double, val cp: Int, val percent: Double) {
+    /** Percentage of the other combinations that are worse. Truncated: only the 1st place shows 100. */
+    val betterThan get() = (4096 - position) * 100 / 4095
+}
 class Cost(val dust: Int, val candy: Int, val xl: Int)
 /** [moves] null means every move of the species is allowed; [scan] is the saved Pokemon, if any. */
 class Attacker(val species: Species, val ivs: Ivs, val level: Double, val shadow: Boolean = false,
@@ -126,6 +133,13 @@ class Calc(val dex: Dex, var minScore: Int = 80) {
         } }.maxByOrNull { it.rating }
     }
 
+    /** Damage one trainer does before the time runs out, entering again after the whole team faints. */
+    fun damageInTime(team: List<RaidResult>, tier: Tier): Double {
+        val total = team.sumOf { it.tdo }
+        val alive = team.sumOf { it.tdo / it.dps }
+        return if (alive >= tier.seconds) total * tier.seconds / alive else total * tier.seconds / (alive + 15)
+    }
+
     fun attackers(scans: List<Scan>, mode: RaidMode): List<Attacker> {
         if (mode == RaidMode.IDEAL) return dex.all.filter { it.released && !it.mega }.map { Attacker(it, Ivs(15, 15, 15), 40.0) }
         return scans.flatMap { e ->
@@ -176,13 +190,16 @@ class Calc(val dex: Dex, var minScore: Int = 80) {
             val base = dex.byId[e.species] ?: return@flatMap emptyList()
             (if (evolve) dex.line(base) else listOf(base)).filter { it.score(league, e.shadow) > 0 && rank(it, e.ivs, league, e.level) != null }
                 .map { Triple(e, it, it.score(league, e.shadow) + rank(it, e.ivs, league, e.level)!!.percent / 10) }
-        }.sortedByDescending { it.third }.distinctBy { it.second.id }.take(30)
+        }.sortedByDescending { it.third }
+            // Two of each species: the best one may be needed in another role, such as two Eevees that evolve differently.
+            .groupBy { it.second.id }.values.take(30).flatMap { it.take(2) }
+        val weak = pool.map { p -> dex.typeNames.map { t -> dex.effectiveness(t, p.second.types) > 1.01 } }
         var best = emptyList<Triple<Scan, Species, Double>>()
         var top = Double.NEGATIVE_INFINITY
         for (a in pool.indices) for (b in a + 1 until pool.size) for (c in b + 1 until pool.size) {
             val trio = listOf(pool[a], pool[b], pool[c])
             if (trio.distinctBy { it.first.id }.size < 3 || trio.distinctBy { it.second.dex }.size < 3) continue
-            val shared = dex.typeNames.sumOf { t -> max(0, trio.count { dex.effectiveness(t, it.second.types) > 1.01 } - 1) }
+            val shared = dex.typeNames.indices.sumOf { t -> max(0, listOf(a, b, c).count { weak[it][t] } - 1) }
             val value = trio.sumOf { it.third } - shared * 6
             if (value > top) { top = value; best = trio }
         }

@@ -77,6 +77,9 @@ class Dex(pokemon: Sequence<String>, moveRows: Sequence<String>, levelRows: Sequ
     private val names: List<Pair<String, Species>> = all.filter { !it.mega }
         .flatMap { s -> setOf(normalize(s.name), normalize(s.english)).map { it to s } }
 
+    /** Each species with the names of its whole evolution line, ready to compare. */
+    private val lineNames by lazy { all.filter { !it.mega }.map { s -> s to line(s).map { normalize(it.name) } } }
+
     init {
         val table = typeRows.rows()
         typeNames = table[0].drop(1)
@@ -120,6 +123,12 @@ class Dex(pokemon: Sequence<String>, moveRows: Sequence<String>, levelRows: Sequ
 
         byId[aliases[normalize(name)]]?.let { s -> fits(listOf(s)).firstOrNull()?.let { return pick(listOf(it)) } }
 
+        // Names made by this app: they start with the species or with one of its evolutions ("Chariz62U100" on a Charmander).
+        fun family(prefix: String) = fits(lineNames.filter { (_, names) -> names.any { it.startsWith(prefix) } }.map { it.first })
+        if (raw.complete) for (prefix in PvpNames.prefixes(name)) {
+            val found = family(prefix)
+            if (found.isNotEmpty()) return pick(found)
+        }
         val named = find(name)
         if (named.isNotEmpty()) {
             val found = fits(named)
@@ -128,16 +137,11 @@ class Dex(pokemon: Sequence<String>, moveRows: Sequence<String>, levelRows: Sequ
             return Identified(null, emptyList(), named, why)
         }
         if (!raw.complete) return Identified(null, emptyList(), emptyList(), "leitura incompleta")
-        // Names made by this app start with the species, for example "Ninetales96".
+        // Symbols in the name may be read as extra letters: offer the guesses, but never decide alone.
         val prefix = normalize(name.takeWhile { !it.isDigit() })
-        if (prefix.length >= 2) {
-            val found = fits(names.filter { it.first.startsWith(prefix) }.map { it.second }.distinct())
-            if (found.isNotEmpty()) return pick(found)
-            // Symbols in the name may be read as extra letters: offer the guesses, but never decide alone.
-            for (n in prefix.length - 1 downTo 4) {
-                val near = fits(names.filter { it.first.startsWith(prefix.take(n)) }.map { it.second }.distinct())
-                if (near.isNotEmpty()) return Identified(null, emptyList(), near.map { it.first }.take(8), "confirme a espécie")
-            }
+        for (n in prefix.length downTo 4) {
+            val near = family(prefix.take(n))
+            if (near.isNotEmpty()) return Identified(null, emptyList(), near.map { it.first }.take(8), "confirme a espécie")
         }
         val any = fits(all.filter { !it.mega && it.released })
         return Identified(null, emptyList(), any.map { it.first }.take(8), "apelido: escolha a espécie")

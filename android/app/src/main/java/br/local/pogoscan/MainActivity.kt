@@ -53,7 +53,7 @@ class MainActivity : Activity() {
         page.button("Reides") { open(RaidActivity::class.java) }
         page.button("Atacantes por tipo") { open(TypeActivity::class.java) }
         page.button("Montar time PvP") { open(TeamActivity::class.java) }
-        page.button("Modelo de nome") { editTemplate() }
+        page.button("Nomes para copiar") { editNames(app) }
         page.button("Regras de destaque") { editRules() }
         text("Privacidade: o app não tem acesso à internet e não guarda imagens. Só os dados lidos ficam salvos, neste celular. " +
             "Se o Android oferecer a opção, compartilhe apenas o jogo.")
@@ -81,39 +81,6 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 10 && resultCode == RESULT_OK && data != null)
             startForegroundService(Intent(this, ScanService::class.java).putExtra("consent", data))
-    }
-
-    private fun editTemplate() {
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), 0, dp(20), 0) }
-        val models = listOf("Escolher um modelo pronto" to "", "Nome e IV" to "{nome}{iv}", "Nome e IV pequeno" to "{nome}{iv^}",
-            "Forma e IV pequeno" to "{nome}{forma}{iv^}", "Ataque, defesa e PS" to "{nome}{adp}", "Grande Liga" to "{nome}GL{gl}",
-            "Sombroso, forma e IV" to "{nome}{s}{forma}{iv}")
-        val field = EditText(this).apply { setText(app.template); isSingleLine = true }
-        val preview = label("", 18, "#103D38", true)
-        fun refresh() {
-            val model = field.text.toString()
-            preview.text = listOf("ninetales_alolan" to false, "nidoqueen" to true).joinToString("\n") { (id, shadow) ->
-                val name = app.nickname(app.dex.byId.getValue(id), Ivs(1, 14, 13), 15.0, shadow, model)
-                "$name   (${name.length}/${Advisor.NAME_LIMIT})"
-            }
-        }
-        var picker: Spinner? = null
-        picker = box.spinner(models.map { it.first }) { models[picker?.selectedItemPosition ?: 0].second.let { if (it.isNotEmpty()) field.setText(it) } }
-        box.addView(field)
-        box.addView(label("Prévia: Ninetales de Alola e Nidoqueen sombroso", 13, "#103D38"))
-        box.addView(preview)
-        box.addView(label("{nome} espécie · {iv} ou {iv^} percentual · {adp} ou {a} {d} {p} ataque, defesa e PS · {nv} nível · {forma} região · " +
-            "{s} sombroso · {gl} {ul} {lm} posição nas ligas, já evoluído.\n\nComece com {nome} para o app reconhecer o Pokémon depois. " +
-            "Teste os símbolos em um Pokémon antes de usar em todos.", 13, "#103D38"))
-        field.addTextChangedListener(object : android.text.TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-            override fun afterTextChanged(s: android.text.Editable?) = refresh()
-        })
-        refresh()
-        AlertDialog.Builder(this).setTitle("Modelo de nome").setView(ScrollView(this).apply { addView(box) })
-            .setPositiveButton("Salvar") { _, _ -> app.template = field.text.toString().trim().ifEmpty { "{nome}{iv}" } }
-            .setNegativeButton("Cancelar", null).show()
     }
 
     private fun editRules() {

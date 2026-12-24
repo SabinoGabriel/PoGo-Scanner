@@ -73,7 +73,16 @@ class HistoryActivity : Activity() {
     private fun open(s: Scan) {
         val actions = mutableListOf<Pair<String, () -> Unit>>()
         actions += "Ver análise completa" to { message(title(s), app.report.detail(s)) }
-        app.dex.byId[s.species]?.let { sp -> actions += "Copiar nome" to { app.nickname(sp, s.ivs, s.level, s.shadow).let { app.copy(it); toast("Copiado: $it") } } }
+        fun chooseName(sp: Species) {
+            val choices = app.nameChoices(sp, s.ivs, s.level, s.shadow)
+            fun copy(choice: NameChoice) { app.copy(choice.nickname); toast("Copiado: ${choice.nickname}") }
+            if (choices.size == 1) return copy(choices[0])
+            AlertDialog.Builder(this).setTitle("Qual nome copiar?")
+                .setItems(choices.map { it.preview }.toTypedArray()) { _, i -> copy(choices[i]) }
+                .setNeutralButton("Configurar") { _, _ -> editNames(app) { chooseName(sp) } }
+                .setNegativeButton("Cancelar", null).show()
+        }
+        app.dex.byId[s.species]?.let { sp -> actions += "Copiar nome" to { chooseName(sp) } }
         actions += "Comparar com a família" to { background({ app.report.compare(s, scans) }) { message("Comparação", it) } }
         app.dex.byId[s.species]?.let { sp -> actions += "Informar golpes" to { editMoves(s, sp) } }
         actions += "Corrigir espécie" to {
