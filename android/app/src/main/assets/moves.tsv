@@ -1,0 +1,363 @@
+ACID	Ácido	poison	6	0	8	2	11	1000	10
+ACID_SPRAY	Spray Ácido	poison	20	45	0	1	20	3000	50
+ACID_SPRAY_PLUS	Spray Ácido	poison	20	40	0	1	20	3000	50
+ACROBATICS	Acrobático	flying	110	55	0	1	100	2000	100
+AERIAL_ACE	Ás dos Ares	flying	60	45	0	1	55	2500	33
+AEROBLAST	Explosão Aérea	flying	170	75	0	1	180	3500	100
+AIR_CUTTER	Cortador de Ar	flying	60	40	0	1	55	2500	50
+AIR_SLASH	Golpe de Ar	flying	9	0	9	3	12	1000	8
+ANCIENT_POWER	Poder Ancestral	rock	60	45	0	1	70	3500	33
+AQUA_JET	Aqua Jato	water	70	40	0	1	45	2500	33
+AQUA_STEP	Passo Aquático	water	55	40	0	1	55	3500	33
+AQUA_TAIL	Aqua Cauda	water	55	35	0	1	50	2000	33
+ARMOR_CANNON	Armor Cannon	fire	90	40	0	1	0	0	0
+ASTONISH	Abismar	ghost	12	0	10	3	7	1000	13
+AURA_SPHERE	Aura Esférica	fighting	80	40	0	1	100	2000	50
+AURA_WHEEL_DARK	Aura Wheel	dark	100	45	0	1	0	0	0
+AURA_WHEEL_ELECTRIC	Aura Wheel	electric	100	45	0	1	0	0	0
+AURORA_BEAM	Raio Aurora	ice	80	60	0	1	80	3500	50
+AVALANCHE	Avalanche	ice	90	45	0	1	85	2500	50
+BEAK_BLAST	Beak Blast	flying	110	55	0	1	0	0	0
+BEHEMOTH_BASH	Pancada Colossal	steel	80	45	0	1	125	1500	50
+BEHEMOTH_BLADE	Espada Colossal	steel	100	55	0	1	200	3500	100
+BITE	Mordida	dark	2	0	4	1	6	500	4
+BITTER_BLADE	Bitter Blade	fire	60	40	0	1	0	0	0
+BLAST_BURN	Queimadura Explosiva	fire	110	50	0	1	120	3500	50
+BLAZE_KICK	Chute Labareda	fire	60	35	0	1	40	1000	33
+BLEAKWIND_STORM	Tempestade Álgida	flying	70	45	0	1	150	2500	100
+BLIZZARD	Nevasca	ice	140	75	0	1	130	3000	100
+BODY_SLAM	Pancada Corporal	normal	65	40	0	1	50	2000	33
+BONE_CLUB	Bastão de Osso	ground	55	35	0	1	40	1500	33
+BOOMBURST	Rajada Explosiva	normal	150	70	0	1	150	2500	100
+BRAVE_BIRD	Pássaro Bravo	flying	130	55	0	1	130	2000	100
+BRAVE_BIRD_PLUS	Pássaro Bravo	flying	70	40	0	1	130	2000	100
+BREAKING_SWIPE	Golpe Deslizante	dragon	50	50	0	1	45	1000	33
+BRICK_BREAK	Quebra-telha	fighting	50	40	0	1	40	1500	33
+BRICK_BREAK_PLUS	Quebra-telha	fighting	40	35	0	1	40	1500	33
+BRINE	Salmoura	water	100	60	0	1	65	2500	50
+BRUTAL_SWING	Balanço Violento	dark	60	35	0	1	65	2000	33
+BUBBLE	Bolha	water	8	0	11	3	10	1000	12
+BUBBLE_BEAM	Jato de Bolhas	water	50	50	0	1	45	2000	33
+BUG_BITE	Picada	bug	4	0	3	1	5	500	6
+BUG_BUZZ	Zumbido de Inseto	bug	100	60	0	1	95	3500	50
+BULLDOZE	Tremor	ground	80	55	0	1	80	3500	50
+BULLET_PUNCH	Soco Projétil	steel	7	0	7	2	10	1000	11
+BULLET_SEED	Projétil de Semente	grass	5	0	13	3	7	1000	13
+CHARGE_BEAM	Carga de Raio	electric	6	0	11	3	7	1000	14
+CHARM	Encantar	fairy	12	0	8	3	20	1500	11
+CHILLING_WATER	Chilling Water	water	60	45	0	1	65	3500	33
+CHILLING_WATER_PLUS	Chilling Water+	water	45	40	0	1	65	3500	33
+CLANGING_SCALES	Batida de Escamas	dragon	120	45	0	1	120	3300	100
+CLOSE_COMBAT	Corpo-a-corpo	fighting	100	45	0	1	105	2500	100
+CONFUSION	Confusão	psychic	16	0	14	4	19	1500	14
+COUNTER	Contra-atacar	fighting	8	0	6	2	13	1000	9
+CRABHAMMER	Martelo Caranguejo	water	85	50	0	1	85	2000	50
+CROSS_CHOP	Golpe Cruzado	fighting	60	35	0	1	50	1500	50
+CROSS_POISON	Corte-veneno	poison	50	35	0	1	40	1500	33
+CRUNCH	Mastigada	dark	70	45	0	1	65	3000	33
+CRUSH_GRIP	Aperto Esmagador	normal	110	50	0	1	210	1800	100
+CUT	Cortar	normal	3	0	2	1	5	500	5
+DARKEST_LARIAT	Lariat Escuro	dark	120	60	0	1	80	2000	50
+DARK_PULSE	Pulso Sombrio	dark	80	45	0	1	80	3000	50
+DARK_PULSE_PLUS	Pulso Sombrio	dark	60	40	0	1	80	3000	50
+DAZZLING_GLEAM	Clarão Deslumbrante	fairy	90	55	0	1	100	3500	50
+DIG	Cavar	ground	70	45	0	1	100	4500	50
+DISARMING_VOICE	Voz Desarmante	fairy	70	45	0	1	70	4000	33
+DISCHARGE	Descarga	electric	55	40	0	1	65	2500	33
+DISCHARGE_PLUS	Descarga	electric	50	35	0	1	65	2500	33
+DIVE	Dive	water	50	40	0	1	0	0	0
+DOOM_DESIRE	Desejo Cruel	steel	80	40	0	1	65	1500	33
+DOUBLE_IRON_BASH	Pancada de Ferro Dupla	steel	70	35	0	1	70	2000	33
+DOUBLE_KICK	Chute Duplo	fighting	8	0	12	3	10	1000	13
+DRACO_METEOR	Meteoro do Dragão	dragon	150	65	0	1	150	3500	100
+DRAGON_ASCENT	Ascenção do Dragão	flying	110	45	0	1	140	3500	50
+DRAGON_BREATH	Sopro do Dragão	dragon	3	0	4	1	6	500	4
+DRAGON_CLAW	Garra de Dragão	dragon	80	50	0	1	45	1500	33
+DRAGON_ENERGY	Energia Dracônica	dragon	90	45	0	1	155	3300	50
+DRAGON_PULSE	Pulso do Dragão	dragon	90	55	0	1	90	3500	50
+DRAGON_TAIL	Cauda do Dragão	dragon	9	0	12	3	14	1000	8
+DRAINING_KISS	Beijo Drenante	fairy	80	55	0	1	60	2500	50
+DRAIN_PUNCH	Soco Dreno	fighting	40	40	0	1	50	2500	33
+DRILL_PECK	Bico Broca	flying	70	40	0	1	70	2500	33
+DRILL_PECK_PLUS	Bico Broca	flying	60	35	0	1	70	2500	33
+DRILL_RUN	Furação	ground	70	40	0	1	85	3000	50
+DRUM_BEATING	Drum Beating	grass	60	35	0	1	0	0	0
+DYNAMAX_CANNON	Canhão Dinamax	dragon	80	45	0	1	215	1500	100
+DYNAMIC_PUNCH	Soco Dinâmico	fighting	90	45	0	1	85	2500	50
+DYNAMIC_PUNCH_PLUS	Soco Dinâmico	fighting	130	80	0	1	85	2500	50
+EARTHQUAKE	Terremoto	ground	120	65	0	1	140	3500	100
+EARTH_POWER	Poder da Terra	ground	90	50	0	1	100	3500	50
+EMBER	Brasa	fire	4	0	9	2	10	1000	10
+ENERGY_BALL	Bola de Energia	grass	80	45	0	1	90	4000	50
+EXTRASENSORY	Extrassensorial	psychic	8	0	10	3	11	1000	11
+FAIRY_WIND	Vento de Fada	fairy	4	0	9	2	9	1000	13
+FEATHER_DANCE	Dança das Penas	flying	35	50	0	1	35	3000	50
+FEINT_ATTACK	Ataque Dissimulado	dark	6	0	6	2	11	1000	10
+FELL_STINGER	Ferrão Letal	bug	20	35	0	1	45	2000	33
+FELL_STINGER_PLUS	Ferrão Letal	bug	40	35	0	1	45	2000	33
+FIRE_BLAST	Rajada de Fogo	fire	140	80	0	1	140	4000	100
+FIRE_FANG	Presas de Fogo	fire	8	0	6	2	13	1000	9
+FIRE_PUNCH	Soco de Fogo	fire	60	40	0	1	50	2000	33
+FIRE_SPIN	Chama Furacão	fire	11	0	10	3	13	1000	9
+FLAMETHROWER	Lança-chamas	fire	90	55	0	1	65	2000	50
+FLAME_BURST	Rajada de Chamas	fire	70	55	0	1	70	2500	50
+FLAME_CHARGE	Ataque de Chamas	fire	65	50	0	1	70	4000	33
+FLAME_WHEEL	Roda de Fogo	fire	80	45	0	1	55	2500	50
+FLASH_CANNON	Canhão de Flash	steel	110	65	0	1	100	2500	100
+FLOWER_TRICK	Truque Floral	grass	30	35	0	1	75	2700	33
+FLY	Voar	flying	80	45	0	1	90	2000	50
+FLYING_PRESS	Aperto Voador	fighting	90	40	0	1	115	2500	50
+FOCUS_BLAST	Explosão Focalizada	fighting	150	75	0	1	140	3500	100
+FORCE_PALM	Palma da Força	fighting	13	0	10	3	10	1000	16
+FOUL_PLAY	Jogo Sujo	dark	65	40	0	1	70	2000	50
+FREEZE_SHOCK	Choque Congelante	ice	120	60	0	1	160	1500	100
+FRENZY_PLANT	Planta Mortal	grass	100	45	0	1	100	2500	50
+FROST_BREATH	Respiração de Gelo	ice	7	0	5	2	11	1000	9
+FRUSTRATION	Frustração	normal	10	70	0	1	10	2000	33
+FURY_CUTTER	Cortador de Fúria	bug	3	0	4	1	4	500	8
+FUSION_BOLT	Raio de Fusão	electric	90	45	0	1	140	2000	100
+FUSION_FLARE	Chama da Fusão	fire	90	45	0	1	140	2000	100
+FUTURE_SIGHT	Visão do Futuro	psychic	110	65	0	1	115	2500	100
+FUTURE_SIGHT_PLUS	Visão do Futuro	psychic	130	80	0	1	115	2500	100
+GEOMANCY	Geomancia	fairy	8	0	13	3	20	1500	14
+GIGATON_HAMMER	Gigaton Hammer	steel	130	60	0	1	0	0	0
+GIGA_DRAIN	Gigadreno	grass	50	80	0	1	50	4000	100
+GIGA_IMPACT	Gigaimpacto	normal	150	80	0	1	200	4500	100
+GLACIATE	Glaciar	ice	60	40	0	1	160	2500	100
+GLAIVE_RUSH	Glaive Rush	dragon	90	40	0	1	0	0	0
+GRASS_KNOT	Nó de Grama	grass	90	50	0	1	90	2500	50
+GULP_MISSILE_ARROKUDA	Gulp Missile (Arrokuda)	water	15	0	0	1	0	0	0
+GULP_MISSILE_PIKACHU	Gulp Missile (Pikachu)	water	15	0	0	1	0	0	0
+GUNK_SHOT	Tiro de Sujeira	poison	130	75	0	1	130	3000	100
+GUST	Lufada de Vento	flying	16	0	14	4	25	2000	20
+GYRO_BALL	Girobola	steel	80	50	0	1	85	3500	50
+HEART_STAMP	Estampa de Coração	psychic	40	40	0	1	40	2000	33
+HEAT_WAVE	Onda de Calor	fire	85	45	0	1	95	3000	100
+HEAVY_SLAM	Golpe Pesado	steel	70	50	0	1	70	2000	50
+HEX	Feitiço	ghost	7	0	13	3	8	1000	13
+HIDDEN_POWER_BUG	Poder Oculto	bug	9	0	8	3	15	1500	15
+HIDDEN_POWER_DARK	Poder Oculto	dark	9	0	8	3	15	1500	15
+HIDDEN_POWER_DRAGON	Poder Oculto	dragon	9	0	8	3	15	1500	15
+HIDDEN_POWER_ELECTRIC	Poder Oculto	electric	9	0	8	3	15	1500	15
+HIDDEN_POWER_FIGHTING	Poder Oculto	fighting	9	0	8	3	15	1500	15
+HIDDEN_POWER_FIRE	Poder Oculto	fire	9	0	8	3	15	1500	15
+HIDDEN_POWER_FLYING	Poder Oculto	flying	9	0	8	3	15	1500	15
+HIDDEN_POWER_GHOST	Poder Oculto	ghost	9	0	8	3	15	1500	15
+HIDDEN_POWER_GRASS	Poder Oculto	grass	9	0	8	3	15	1500	15
+HIDDEN_POWER_GROUND	Poder Oculto	ground	9	0	8	3	15	1500	15
+HIDDEN_POWER_ICE	Poder Oculto	ice	9	0	8	3	15	1500	15
+HIDDEN_POWER_NORMAL	Poder Oculto	normal	9	0	8	3	15	1500	15
+HIDDEN_POWER_POISON	Poder Oculto	poison	9	0	8	3	15	1500	15
+HIDDEN_POWER_PSYCHIC	Poder Oculto	psychic	9	0	8	3	15	1500	15
+HIDDEN_POWER_ROCK	Poder Oculto	rock	9	0	8	3	15	1500	15
+HIDDEN_POWER_STEEL	Poder Oculto	steel	9	0	8	3	15	1500	15
+HIDDEN_POWER_WATER	Poder Oculto	water	9	0	8	3	15	1500	15
+HIGH_HORSEPOWER	Potência Equina	ground	100	55	0	1	105	1500	100
+HIGH_JUMP_KICK	Chute de Pulo Alto	fighting	110	55	0	1	90	1500	100
+HORN_ATTACK	Ataque de Chifre	normal	40	35	0	1	45	2000	33
+HURRICANE	Furacão	flying	110	60	0	1	105	2500	100
+HYDRO_CANNON	Hidro Canhão	water	80	40	0	1	90	2000	50
+HYDRO_PUMP	Jato d'Água	water	130	75	0	1	135	3500	100
+HYDRO_PUMP_BLASTOISE	Jato d'Água	water	90	80	0	1	90	4500	100
+HYPER_BEAM	Hiper-raio	normal	150	80	0	1	150	4000	100
+HYPER_FANG	Hiperpresa	normal	80	50	0	1	80	2500	50
+ICE_BEAM	Raio Congelante	ice	90	55	0	1	95	3500	50
+ICE_BEAM_PLUS	Raio Congelante	ice	80	50	0	1	95	3500	50
+ICE_BURN	Queimadura de Gelo	ice	120	60	0	1	90	2000	50
+ICE_FANG	Presa de Gelo	ice	8	0	6	2	12	1500	20
+ICE_PUNCH	Soco de Gelo	ice	60	40	0	1	50	2000	33
+ICE_SHARD	Caco de Gelo	ice	9	0	10	3	10	1000	10
+ICICLE_SPEAR	Lança Congelada	ice	70	40	0	1	55	2000	33
+ICY_WIND	Vento Congelante	ice	60	45	0	1	65	3500	33
+INCINERATE	Incinerar	fire	20	0	20	5	32	2500	22
+INFESTATION	Infestação	bug	10	0	12	3	9	1000	13
+IRON_HEAD	Cabeça de Ferro	steel	85	50	0	1	60	2000	50
+IRON_TAIL	Cauda de Ferro	steel	10	0	7	3	14	1000	6
+KARATE_CHOP	Golpe de Caratê	fighting	5	0	9	2	10	1000	13
+KOWTOW_CLEAVE	Kowtow Cleave	dark	75	40	0	1	0	0	0
+LAST_RESORT	Último Recurso	normal	90	55	0	1	90	3000	50
+LEAFAGE	Folhagem	grass	6	0	8	2	6	500	4
+LEAF_BLADE	Lâmina de Folha	grass	70	35	0	1	70	2500	33
+LEAF_STORM	Tempestade de Folhas	grass	130	55	0	1	130	2500	100
+LEAF_TORNADO	Tornado de Folhas	grass	45	40	0	1	45	3000	33
+LICK	Lambida	ghost	3	0	3	1	5	500	6
+LIQUIDATION	Aquaríete	water	70	45	0	1	70	3000	33
+LIQUIDATION_PLUS	Aquaríete	water	55	40	0	1	70	3000	33
+LOCK_ON	Mirar	normal	1	0	5	1	2	500	10
+LOW_KICK	Rasteira	fighting	6	0	8	2	5	500	5
+LOW_SWEEP	Movimento Baixo	fighting	40	40	0	1	40	2000	33
+LUNGE	Estocada	bug	70	45	0	1	55	3000	33
+LUSTER_PURGE	Purga de Esplendor	psychic	120	60	0	1	100	1500	100
+MAGICAL_LEAF	Folha Mágica	grass	10	0	10	3	17	1500	17
+MAGMA_STORM	Tempestade de Magma	fire	65	40	0	1	75	2500	33
+MAGNET_BOMB	Bomba Ímã	steel	70	40	0	1	75	3000	33
+MEGAHORN	Megachifre	bug	110	55	0	1	105	2000	100
+MEGA_DRAIN	Megadreno	grass	25	55	0	1	25	2500	50
+METAL_CLAW	Garra de Metal	steel	5	0	7	2	6	500	5
+METAL_SOUND	Metal Sound	steel	5	0	8	2	0	0	0
+METEOR_BEAM	Raio Meteórico	rock	120	60	0	1	140	2000	100
+METEOR_MASH	Meteoro Esmagador	steel	100	45	0	1	100	2500	50
+MIND_BLOWN	Mind Blown	fire	90	35	0	1	0	0	0
+MIRROR_COAT	Casaco Espelhado	psychic	75	45	0	1	60	2500	50
+MIRROR_SHOT	Tiro no Espelho	steel	35	35	0	1	50	2500	33
+MIST_BALL	Bola de Névoa	psychic	120	60	0	1	105	2000	100
+MOONBLAST	Explosão Lunar	fairy	90	50	0	1	130	4000	100
+MOONBLAST_PLUS	Explosão Lunar	fairy	80	50	0	1	130	4000	100
+MOONGEIST_BEAM	Feixe Espectral	ghost	135	65	0	1	230	3000	100
+MUDDY_WATER	Água Barrenta	water	35	35	0	2	45	2000	33
+MUD_BOMB	Bomba de Lama	ground	75	50	0	1	60	2500	33
+MUD_SHOT	Tiro de Lama	ground	3	0	9	2	4	500	6
+MUD_SLAP	Tapa de Lama	ground	11	0	10	3	19	1500	13
+MULTI_ATTACK	Multi-Attack	normal	75	40	0	1	0	0	0
+MYSTICAL_FIRE	Mystical Fire	fire	60	45	0	1	0	0	0
+MYSTICAL_FIRE_PLUS	Mystical Fire+	fire	50	40	0	1	0	0	0
+NATURES_MADNESS	Ira da Natureza	fairy	80	50	0	1	90	2000	50
+NIGHT_SHADE	Sombra Noturna	ghost	70	45	0	1	60	2500	50
+NIGHT_SHADE_PLUS	Sombra Noturna	ghost	55	45	0	1	60	2500	50
+NIGHT_SLASH	Talho Noturno	dark	50	35	0	1	45	2000	33
+OBLIVION_WING	Asa do Esquecimento	flying	85	50	0	1	85	2000	50
+OBSTRUCT	Obstruir	dark	15	40	0	1	20	1500	33
+OCTAZOOKA	Polvo-canhão	water	50	50	0	1	55	2500	50
+OMINOUS_WIND	Vento Ominoso	ghost	45	45	0	1	55	2500	33
+OMINOUS_WIND_PLUS	Vento Ominoso	ghost	50	40	0	1	55	2500	33
+ORIGIN_PULSE	Pulso Original	water	130	60	0	1	120	1500	100
+OUTRAGE	Ultraje	dragon	110	60	0	1	110	4000	50
+OUTRAGE_PLUS	Ultraje	dragon	80	50	0	1	110	4000	50
+OVERHEAT	Superaquecimento	fire	130	55	0	1	160	4000	100
+PARABOLIC_CHARGE	Ataque Parabólico	electric	70	50	0	1	70	3000	50
+PAYBACK	Revide	dark	110	60	0	1	95	2000	100
+PECK	Bicada	flying	6	0	8	2	10	1000	10
+PETAL_BLIZZARD	Nevasca de Pétalas	grass	110	65	0	1	110	2500	100
+PLASMA_FISTS	Plasma Fists	electric	60	35	0	1	0	0	0
+PLAY_ROUGH	Jogo Duro	fairy	90	60	0	1	90	3000	50
+POISON_FANG	Presa Venenosa	poison	50	40	0	1	30	1500	33
+POISON_JAB	Golpe Envenenado	poison	7	0	7	2	13	1000	9
+POISON_STING	Ferrão Venenoso	poison	4	0	9	2	4	500	6
+POLTERGEIST	Poltergeist	ghost	150	75	0	1	140	3500	100
+POUND	Pancada	normal	4	0	4	2	6	500	5
+POWDER_SNOW	Neve em Pó	ice	6	0	8	2	6	1000	15
+POWER_GEM	Gema Poderosa	rock	85	50	0	1	80	3000	50
+POWER_UP_PUNCH	Soco Empoderador	fighting	20	35	0	1	50	2000	33
+POWER_WHIP	Chicote Poderoso	grass	90	50	0	1	90	2500	50
+PRECIPICE_BLADES	Lâmina Abissal	ground	130	60	0	1	120	1500	100
+PRESENT	Presente	normal	3	0	12	3	6	1500	23
+PSYBEAM	Feixe Psíquico	psychic	70	60	0	1	65	3000	50
+PSYBEAM_PLUS	Feixe Psíquico	psychic	60	45	0	1	65	3000	50
+PSYCHIC	Psíquico	psychic	75	55	0	1	95	3000	50
+PSYCHIC_FANGS	Caninos Psíquicos	psychic	40	35	0	1	25	1000	33
+PSYCHO_BOOST	Impulso Psíquico	psychic	85	35	0	1	70	4000	50
+PSYCHO_CUT	Corte Psíquico	psychic	4	0	9	2	4	500	7
+PSYSHOCK	Choque Psíquico	psychic	70	40	0	1	60	2500	33
+PSYSTRIKE	Golpe Psíquico	psychic	90	50	0	1	95	2500	50
+PSYWAVE	Psywave	psychic	3	0	4	1	0	0	0
+PYRO_BALL	Pyro Ball	fire	75	40	0	1	0	0	0
+QUICK_ATTACK	Ataque Rápido	normal	5	0	8	2	10	1000	13
+RAGE_FIST	Punho Feroz	ghost	55	40	0	1	100	3000	50
+RAZOR_LEAF	Folha Navalha	grass	9	0	4	2	13	1000	7
+RAZOR_SHELL	Concha Navalha	water	35	35	0	1	55	1500	33
+REST	Descansar	normal	50	35	0	1	50	2000	33
+RETURN	Retorno	normal	130	70	0	1	25	500	33
+ROAR_OF_TIME	Rugido do Tempo	dragon	150	65	0	1	160	2000	100
+ROCK_BLAST	Explosão de Rocha	rock	50	40	0	1	50	2000	33
+ROCK_SLIDE	Deslize de Pedras	rock	70	40	0	1	75	2500	50
+ROCK_SMASH	Esmagamento de Pedras	fighting	9	0	7	3	17	1500	12
+ROCK_THROW	Lançamento de Rocha	rock	8	0	4	2	13	1000	8
+ROCK_TOMB	Tumba de Rochas	rock	75	50	0	1	65	3000	50
+ROCK_WRECKER	Demolidor de Pedras	rock	110	50	0	1	110	3500	50
+ROLLOUT	Rolagem	rock	7	0	13	3	15	1500	19
+SACRED_FIRE	Fogo Sagrado	fire	130	65	0	1	120	2500	100
+SACRED_SWORD	Espada Sagrada	fighting	60	35	0	1	50	1000	33
+SANDSEAR_STORM	Tempestade Saibrosa	ground	70	45	0	1	150	2500	100
+SAND_ATTACK	Sand Attack	ground	2	0	4	1	0	0	0
+SAND_TOMB	Fosso de Areia	ground	55	45	0	1	60	4000	33
+SCALD	Escaldada	water	85	50	0	1	75	3500	50
+SCORCHING_SANDS	Areias Ardentes	ground	80	50	0	1	90	3000	50
+SCRATCH	Arranhão	normal	3	0	4	1	6	500	4
+SECRET_SWORD	Secret Sword	fighting	70	35	0	1	120	2000	50
+SEED_BOMB	Bomba de Sementes	grass	55	40	0	1	55	2000	33
+SEED_BOMB_PLUS	Bomba de Sementes	grass	60	40	0	1	55	2000	33
+SEED_FLARE	Semente Ofuscante	grass	130	75	0	1	115	2500	100
+SHADOW_BALL	Bola Sombria	ghost	90	50	0	1	100	3000	50
+SHADOW_BONE	Osso Sombrio	ghost	80	45	0	1	85	3000	50
+SHADOW_CLAW	Garra Sombria	ghost	6	0	8	2	6	500	4
+SHADOW_FORCE	Força das Sombras	ghost	120	65	0	1	140	2000	100
+SHADOW_PUNCH	Soco Sombrio	ghost	55	35	0	1	35	1500	33
+SHADOW_SNEAK	Furtividade nas Sombras	ghost	75	50	0	1	50	3000	33
+SIGNAL_BEAM	Feixe Sinalizador	bug	75	55	0	1	75	3000	50
+SILVER_WIND	Vento Prateado	bug	75	45	0	1	65	3500	33
+SKULL_BASH	Quebra-crânio	normal	130	75	0	1	130	3000	100
+SKY_ATTACK	Ataque do Céu	flying	75	50	0	1	80	2000	50
+SLUDGE	Ataque de Lama	poison	70	40	0	1	50	2000	33
+SLUDGE_BOMB	Bomba de Lodo	poison	80	50	0	1	85	2500	50
+SLUDGE_WAVE	Onda de Lama	poison	110	65	0	1	105	3000	100
+SMACK_DOWN	Derrubada	rock	11	0	8	3	13	1000	7
+SNARL	Rosnado	dark	5	0	13	3	11	1000	13
+SNIPE_SHOT	Snipe Shot	water	65	35	0	1	0	0	0
+SOAK	Soak	water	6	0	8	2	0	0	0
+SOLAR_BEAM	Raio Solar	grass	150	80	0	1	180	5000	100
+SPACIAL_REND	Laceração Espacial	dragon	95	55	0	1	160	2500	100
+SPARK	Faísca	electric	5	0	7	2	4	500	6
+SPARKLING_ARIA	Aria Cintilante	water	80	45	0	1	85	3000	33
+SPIRIT_SHACKLE	Manilha Sombria	ghost	50	40	0	1	70	2500	33
+SPLASH	Borrifada	water	0	0	12	4	0	1500	17
+SPRINGTIDE_STORM	Springtide Storm (Speculative)	fairy	60	45	0	1	0	0	0
+STEEL_WING	Asa de Aço	steel	7	0	5	2	14	1000	8
+STOMP	Pisotear	normal	55	40	0	1	50	1500	50
+STONE_EDGE	Gume de Pedra	rock	100	55	0	1	105	2500	100
+STRUGGLE	Insistência	normal	35	100	0	1	35	2000	0
+STRUGGLE_BUG	Ira de Inseto	bug	9	0	8	3	15	1500	15
+SUBMISSION	Submissão	fighting	60	50	0	1	55	2000	50
+SUCKER_PUNCH	Soco Enganador	dark	8	0	7	2	5	500	6
+SUNSTEEL_STRIKE	Ataque Solaraço	steel	135	65	0	1	230	3000	100
+SUPER_POWER	Superpoder	fighting	85	40	0	1	85	3000	50
+SURF	Surfar	water	75	45	0	1	60	1500	50
+SURF_PLUS	Surfar	water	55	35	0	1	60	1500	50
+SWIFT	Ataque Veloz	normal	55	35	0	1	65	3000	50
+SYNCHRONOISE	Barulho Sincronizado	psychic	65	35	0	1	80	2500	50
+TACKLE	Investida	normal	3	0	3	1	5	500	5
+TAKE_DOWN	Desmantelar	normal	14	0	9	3	7	1000	8
+TECHNO_BLAST_BURN	Rajada Tecnológica	fire	120	55	0	1	120	2000	100
+TECHNO_BLAST_CHILL	Rajada Tecnológica	ice	120	55	0	1	120	2000	100
+TECHNO_BLAST_DOUSE	Techno Blast (Douse)	water	120	55	0	1	0	0	0
+TECHNO_BLAST_NORMAL	Rajada Tecnológica	normal	120	55	0	1	120	2000	100
+TECHNO_BLAST_SHOCK	Rajada Tecnológica	electric	120	55	0	1	120	2000	100
+THUNDER	Trovão	electric	100	60	0	1	100	2500	100
+THUNDERBOLT	Relâmpago	electric	90	55	0	1	80	2500	50
+THUNDER_CAGE	Prisão Elétrica	electric	60	40	0	1	220	3300	100
+THUNDER_FANG	Presa Trovejante	electric	8	0	6	2	10	1000	13
+THUNDER_PUNCH	Soco Trovoada	electric	60	40	0	1	50	2000	33
+THUNDER_SHOCK	Trovoada de Choques	electric	4	0	9	2	4	500	7
+TORCH_SONG	Canção Ardente	fire	70	45	0	1	100	3500	50
+TRAILBLAZE	Desbravar	grass	65	45	0	1	65	2000	50
+TRANSFORM	Transform	normal	0	0	0	3	0	0	0
+TRIPLE_AXEL	Pinote Triplo	ice	60	40	0	1	60	2000	33
+TRI_ATTACK	Triataque	normal	65	50	0	1	75	2500	50
+TWISTER	Twister	dragon	70	40	0	1	50	3000	33
+UPPER_HAND	Supermão	fighting	70	40	0	1	50	2000	33
+VICE_GRIP	Vise Grip	normal	70	40	0	1	0	0	0
+VINE_WHIP	Chicote de Vinha	grass	5	0	8	2	6	500	5
+VOLT_SWITCH	Troca Elétrica	electric	14	0	16	4	13	1500	20
+VOLT_TACKLE	Investida Trovão	electric	90	40	0	1	90	3500	33
+VOLT_TACKLE_PLUS	Investida Trovão	electric	65	35	0	1	90	3500	33
+V_CREATE	Criação V	fire	95	40	0	1	105	3000	33
+WATERFALL	Cachoeira	water	11	0	10	3	13	1000	7
+WATER_GUN	Revólver d'Água	water	3	0	3	1	5	500	5
+WATER_GUN_FAST_BLASTOISE	Revólver d'Água	water	6	0	4	2	5	500	5
+WATER_PULSE	Pulso d'Água	water	80	50	0	1	65	3000	50
+WATER_SHURIKEN	Estrela Ninja de Água	water	6	0	14	3	9	1000	14
+WEATHER_BALL_FIRE	Esfera Climática	fire	60	35	0	1	55	1500	33
+WEATHER_BALL_ICE	Esfera Climática	ice	60	35	0	1	55	1500	33
+WEATHER_BALL_NORMAL	Esfera Climática	normal	60	35	0	1	55	1500	33
+WEATHER_BALL_ROCK	Esfera Climática	rock	60	35	0	1	55	1500	33
+WEATHER_BALL_WATER	Esfera Climática	water	60	35	0	1	55	1500	33
+WILDBOLT_STORM	Wildbolt Storm	electric	70	45	0	1	0	0	0
+WILD_CHARGE	Ataque Selvagem	electric	100	45	0	1	90	2500	50
+WING_ATTACK	Ataque de Asa	flying	5	0	8	2	10	1000	11
+WRAP	Embrulho	normal	70	45	0	1	60	3000	33
+X_SCISSOR	Tesoura X	bug	65	40	0	1	45	1500	33
+YAWN	Bocejo	normal	0	0	12	4	0	1500	13
+ZAP_CANNON	Canhão Zap	electric	150	80	0	1	140	3500	100
+ZAP_CANNON_PLUS	Canhão Zap	electric	70	45	0	1	140	3500	100
+ZEN_HEADBUTT	Cabeçada Zen	psychic	8	0	6	3	11	1000	9
+AEGISLASH_CHARGE_AIR_SLASH	Golpe de Ar	flying	0	0	6	3	12	1000	8
+AEGISLASH_CHARGE_PSYCHO_CUT	Corte Psíquico	psychic	0	0	6	2	4	500	7

@@ -1,0 +1,397 @@
+package br.local.pogoscan
+
+import android.app.*
+import android.content.*
+import android.content.pm.ServiceInfo
+import android.graphics.*
+import android.hardware.display.*
+import android.media.*
+import android.media.projection.*
+import android.os.*
+import android.provider.Settings
+import android.view.*
+import android.widget.*
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlin.math.abs
+
+class ScanService : Service() {
+    private val wm by lazy { getSystemService(WindowManager::class.java) }
+    private val handler = Handler(Looper.getMainLooper())
+    private var projection:MediaProjection? = null
+    private var display:VirtualDisplay? = null
+    private var reader:ImageReader? = null
+    private var latest:Image? = null
+    private var overlay:LinearLayout? = null
+    private lateinit var text:TextView
+    private lateinit var buttons:LinearLayout
+    private val ocr = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    private var waiting = false
+    private var busy = false
+    private var expanded = false
+    private lateinit var app:App
+
+    // Reading being shown
+    private var raw:Raw? = null
+    private var species:Species? = null
+    private var options = emptyList<Species>()
+    private var shadow = false
+    private var saved:Scan? = null
+    private var saveNote = ""
+
+    // Automatic mode
+    private var lastSignature:BooleanArray? = null
+    private var doneSignature:BooleanArray? = null
+    private var doneAt = 0L
+    private var pendingRaw:Raw? = null
+    private var committed:Raw? = null
+    private var misses = 0
+    private val params = WindowManager.LayoutParams(-2,-2,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply {
+        gravity = Gravity.TOP or Gravity.START
+        x = 25
+        y = 350
+    }
+    override fun onBind(intent:Intent?) = null
+    override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
+        if (intent?.action == "stop" || !Settings.canDrawOverlays(this)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (projection != null) return START_NOT_STICKY
+        val consent = intent?.getParcelableExtra<Intent>("consent") ?: run { stopSelf(); return START_NOT_STICKY }
+        try {
+            app = App.get(this)
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(NotificationChannel("scan","Captura",NotificationManager.IMPORTANCE_LOW))
+            val stop = PendingIntent.getService(this,0,Intent(this,ScanService::class.java).setAction("stop"),PendingIntent.FLAG_IMMUTABLE)
+            val notification = Notification.Builder(this,"scan").setSmallIcon(R.drawable.mark)
+                .setContentTitle("IV de bolso ativo").setContentText("Toque aqui para encerrar a captura")
+                .setContentIntent(stop).setOngoing(true).build()
+            startForeground(1,notification,ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+            val p = getSystemService(MediaProjectionManager::class.java).getMediaProjection(Activity.RESULT_OK,consent)
+                ?: error("Sem autorização")
+            projection = p
+            p.registerCallback(object:MediaProjection.Callback() {
+                override fun onStop() { stopSelf() }
+                override fun onCapturedContentResize(width:Int,height:Int) {
+                    if (display != null && width > 0 && height > 0 && (reader?.width != width || reader?.height != height)) {
+                        display?.resize(width,height,resources.displayMetrics.densityDpi)
+                        val old = reader
+                        display?.setSurface(newReader(width,height).surface)
+                        old?.close()
+                    }
+                }
+            },handler)
+            val bounds = wm.maximumWindowMetrics.bounds
+            val surface = newReader(bounds.width(),bounds.height()).surface
+            display = p.createVirtualDisplay("Leitura",bounds.width(),bounds.height(),resources.displayMetrics.densityDpi,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,surface,null,handler)
+            showButton()
+            handler.post(tick)
+        } catch (e:Exception) {
+            Toast.makeText(this,"Não foi possível iniciar. Confira as permissões e tente de novo.",Toast.LENGTH_LONG).show()
+            stopSelf()
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun showButton() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            elevation = dp(5).toFloat()
+        }
+        text = label("IV",18,"#FFFFFF",true)
+        buttons = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(text,LinearLayout.LayoutParams(-1,-2))
+        root.addView(buttons,LinearLayout.LayoutParams(-1,-2))
+        overlay = root
+        var x = 0f
+        var y = 0f
+        var left = 0
+        var top = 0
+        var moved = false
+        text.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    x=e.rawX; y=e.rawY; left=params.x; top=params.y; moved=false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (e.rawX-x).toInt()
+                    val dy = (e.rawY-y).toInt()
+                    if (abs(dx)+abs(dy)>dp(8)) moved=true
+                    if (moved) {
+                        params.x = (left+dx).coerceAtLeast(0)
+                        params.y = (top+dy).coerceAtLeast(0)
+                        wm.updateViewLayout(root,params)
+                    }
+                }
+                MotionEvent.ACTION_UP -> if (!moved) {
+                    when {
+                        expanded -> render(null)
+                        e.eventTime-e.downTime > 650 -> stopSelf()
+                        !busy -> capture()
+                    }
+                }
+            }
+            true
+        }
+        layout("IV")
+        wm.addView(root,params)
+    }
+
+    /** Sets the text and size; the caller adds the buttons. */
+    private fun layout(message:String) {
+        text.text=message
+        text.textSize=if (expanded) 14f else 18f
+        text.gravity=if (expanded) Gravity.START else Gravity.CENTER
+        buttons.removeAllViews()
+        val pad=dp(if (expanded) 10 else 0)
+        overlay?.setPadding(pad,pad,pad,pad)
+        overlay?.background=block("#116959",if (expanded) 16 else 28)
+        text.layoutParams=LinearLayout.LayoutParams(-1,if (expanded) -2 else dp(56))
+        params.width=dp(if (expanded) 320 else 56)
+        params.height=if (expanded) -2 else dp(56)
+    }
+    private fun render(message:String?) {
+        val v = overlay ?: return
+        busy=false
+        expanded=message!=null
+        v.alpha=1f
+        layout(message ?: "IV")
+        if (v.isAttachedToWindow) wm.updateViewLayout(v,params)
+    }
+    private fun row(items:List<Pair<String,()->Unit>>) {
+        val line = LinearLayout(this)
+        for ((name,click) in items) line.addView(label(name,13,"#103D38",true).apply {
+            gravity=Gravity.CENTER
+            maxLines=2
+            setPadding(dp(4),dp(9),dp(4),dp(9))
+            background=block("#DDF3EA",10)
+            setOnClickListener { click() }
+        },LinearLayout.LayoutParams(0,-2,1f).apply { setMargins(dp(2),dp(5),dp(2),0) })
+        buttons.addView(line)
+    }
+
+    private fun identified():Identified? {
+        val r = raw ?: return null
+        val chosen = species ?: return app.dex.identify(r,app.store.aliases())
+        return Identified(chosen,app.dex.fit(chosen,r.cp!!,r.hp!!,r.ivs!!),emptyList(),null)
+    }
+    /** Starts a new reading: identify, optionally save, and show. */
+    private fun present(reading:Raw, looksShadow:Boolean, save:Boolean) {
+        raw=reading
+        saved=null
+        saveNote=""
+        species=null
+        shadow=looksShadow
+        val found=app.dex.identify(reading,app.store.aliases())
+        species=found.species
+        options=found.options
+        if (save) save()
+        showCard()
+    }
+    private fun save() {
+        val r = raw ?: return
+        if (!r.complete) { saveNote="Não salvo: leitura incompleta"; return }
+        val found = identified() ?: return
+        // Wrong numbers would pollute the collection, so they are never saved.
+        if (found.species == null && options.none { app.dex.fit(it,r.cp!!,r.hp!!,r.ivs!!).isNotEmpty() }) {
+            saveNote="Não salvo: confira a leitura"
+            return
+        }
+        val scan = Scan(0,System.currentTimeMillis(),r.name!!,found.species?.id ?: "",r.cp!!,r.hp!!,r.ivs!!,found.levels.firstOrNull() ?: 1.0,shadow)
+        val (stored,new) = app.store.save(scan)
+        saved=stored
+        shadow=stored.shadow
+        if (species == null) species=app.dex.byId[stored.species]
+        saveNote=if (new) "✓ Salvo (${app.store.count()} na coleção)" else "✓ Já estava na coleção"
+    }
+    private fun choose(s:Species) {
+        val r = raw ?: return
+        val levels = app.dex.fit(s,r.cp ?: 0,r.hp ?: 0,r.ivs ?: return)
+        if (levels.isEmpty()) { toast("Os números não combinam com ${s.label}."); return }
+        // A real species name must stay ambiguous for the next Pokemon; only nicknames are remembered.
+        if (app.dex.find(r.name!!).isEmpty()) app.store.remember(r.name,s.id)
+        species=s
+        saved?.let { saved=it.copy(species=s.id,level=levels.first()).also(app.store::update) }
+        showCard()
+    }
+    private fun showCard() {
+        val r = raw ?: return
+        val found = identified() ?: return
+        render(app.report.card(r,found,shadow) + if (saveNote.isEmpty()) "" else "\n$saveNote")
+        if (found.species == null) options.take(8).chunked(2).forEach { pair ->
+            row(pair.map { s -> (s.form.takeIf { it.isNotEmpty() && options.all { o -> o.dex == s.dex } } ?: s.label) to { choose(s) } })
+        }
+        val actions = mutableListOf<Pair<String,()->Unit>>()
+        found.species?.let { s -> actions += "Copiar nome" to {
+            val name = app.nickname(s,r.ivs!!,found.levels.first())
+            app.copy(name)
+            toast("Copiado: $name")
+        } }
+        if (r.complete && saved == null) actions += "Salvar" to { save(); showCard() }
+        if (r.complete) actions += (if (shadow) "✓ Sombroso" else "Sombroso") to {
+            shadow=!shadow
+            saved?.let { saved=it.copy(shadow=shadow).also(app.store::update) }
+            showCard()
+        }
+        actions += "Fechar" to { render(null) }
+        row(actions)
+    }
+
+    private val timeout = Runnable {
+        if (waiting) {
+            waiting=false
+            render("Sem imagem. Volte ao jogo e tente de novo.")
+        }
+    }
+    private fun capture() {
+        busy=true
+        overlay?.alpha=0f
+        handler.postDelayed({
+            waiting=true
+            handler.postDelayed(timeout,2500)
+            if (latest != null) read()
+        },200)
+    }
+
+    /** Automatic mode: a cheap look at the bars, and OCR only for a new and steady screen. */
+    private val tick = object:Runnable {
+        override fun run() {
+            handler.postDelayed(this,500)
+            try { look() } catch (e:Exception) { busy=false }
+        }
+        private fun look() {
+            if (!app.auto || busy || waiting || latest == null) return
+            val bitmap = grab() ?: return
+            if (bitmap.width >= bitmap.height) { bitmap.recycle(); return }
+            val (pixels,h) = shrink(bitmap)
+            val bars = Appraisal.bars(pixels,h)
+            if (bars.size != 3) {
+                bitmap.recycle()
+                if (++misses == 3) {
+                    val shown = committed != null
+                    lastSignature=null; doneSignature=null; pendingRaw=null; committed=null
+                    // Keep the card open while a choice is still pending.
+                    if (shown && expanded && species != null) render(null)
+                }
+                return
+            }
+            misses=0
+            val now = Appraisal.signature(pixels,h,bars)
+            val steady = Appraisal.similar(now,lastSignature)
+            lastSignature=now
+            val known = Appraisal.similar(now,doneSignature) && SystemClock.elapsedRealtime()-doneAt < 3000
+            if (!steady) doneSignature=null // moving: maybe a swipe to a similar Pokemon
+            if (!steady || known) { bitmap.recycle(); return }
+            busy=true
+            recognize(bitmap,bars,own=true) { reading,looksShadow ->
+                busy=false
+                // Two equal readings in a row before saving anything.
+                if (reading != null && reading == pendingRaw) {
+                    doneSignature=now
+                    doneAt=SystemClock.elapsedRealtime()
+                    if (reading != committed) {
+                        committed=reading
+                        present(reading,looksShadow,save=true)
+                    }
+                }
+                pendingRaw=reading
+            }
+        }
+    }
+    private fun recognize(bitmap:Bitmap, bars:List<Int?>, own:Boolean, done:(Raw?,Boolean)->Unit) {
+        // When the whole screen is shared, the card itself is in the picture: ignore its text.
+        val v = overlay
+        val card = if (own && expanded && v != null) Rect(params.x,params.y,params.x+v.width,params.y+v.height) else null
+        val height = bitmap.height
+        ocr.process(InputImage.fromBitmap(bitmap,0)).addOnSuccessListener { result ->
+            if (overlay == null) return@addOnSuccessListener
+            val lines=result.textBlocks.flatMap { it.lines }.mapNotNull { line ->
+                line.boundingBox?.takeIf { card == null || !isOwnText(line.text,it,card) }
+                    ?.let { Appraisal.Line(line.text,it.exactCenterY()/height) }
+            }
+            done(Appraisal.parse(lines,bars),lines.any { Regex("purificar|purify",RegexOption.IGNORE_CASE).containsMatchIn(it.text) })
+        }.addOnFailureListener { if (overlay != null) done(null,false) }
+            .addOnCompleteListener { bitmap.recycle() }
+    }
+    /** Text of the card seen in the capture. Sharing only the game leaves the card out. */
+    private fun isOwnText(line:String, box:Rect, card:Rect):Boolean {
+        val mine = Dex.normalize(text.text.toString()+" Copiar nome Salvar Sombroso Fechar")
+        return Rect.intersects(box,card) && Dex.normalize(line).let { it.length > 2 && it in mine }
+    }
+    private fun newReader(w:Int,h:Int):ImageReader {
+        latest?.close()
+        latest=null
+        val source = ImageReader.newInstance(w,h,PixelFormat.RGBA_8888,3)
+        reader=source
+        source.setOnImageAvailableListener({
+            if (it === reader) {
+                val next = it.acquireLatestImage()
+                if (next != null) {
+                    latest?.close()
+                    latest=next
+                    if (waiting) read()
+                }
+            }
+        },handler)
+        return source
+    }
+    /** Takes the newest frame as a bitmap, without the row padding. */
+    private fun grab():Bitmap? {
+        val image=latest ?: return null
+        latest=null
+        return image.use {
+            val plane=it.planes[0]
+            val width=plane.rowStride/plane.pixelStride
+            val padded=Bitmap.createBitmap(width,it.height,Bitmap.Config.ARGB_8888)
+            padded.copyPixelsFromBuffer(plane.buffer)
+            val result=Bitmap.createBitmap(padded,0,0,it.width,it.height)
+            if (result !== padded) padded.recycle()
+            result
+        }
+    }
+    private fun shrink(bitmap:Bitmap):Pair<IntArray,Int> {
+        val h=bitmap.height*540/bitmap.width
+        val small=Bitmap.createScaledBitmap(bitmap,540,h,true)
+        val pixels=IntArray(540*h)
+        small.getPixels(pixels,0,540,0,0,540,h)
+        if (small !== bitmap) small.recycle()
+        return pixels to h
+    }
+    private fun read() {
+        try {
+            val bitmap=grab() ?: return
+            waiting=false
+            handler.removeCallbacks(timeout)
+            if (bitmap.width >= bitmap.height) {
+                bitmap.recycle()
+                render("Use o modo retrato e tente novamente.")
+                return
+            }
+            val (pixels,h)=shrink(bitmap)
+            recognize(bitmap,Appraisal.bars(pixels,h),own=false) { reading,looksShadow ->
+                if (reading == null) render("Falha ao ler. Tente novamente.")
+                else present(reading,looksShadow,save=false)
+            }
+        } catch (e:Exception) {
+            waiting=false
+            render("Imagem indisponível. Reinicie a captura.")
+        }
+    }
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        overlay?.let { if (it.isAttachedToWindow) wm.removeView(it) }
+        overlay=null
+        display?.release()
+        display=null
+        latest?.close()
+        latest=null
+        reader?.close()
+        projection?.stop()
+        ocr.close()
+        super.onDestroy()
+    }
+}

@@ -1,0 +1,6 @@
+opencv-python
+pytesseract
+rapidfuzz
+pandas
+requests
+pytest
