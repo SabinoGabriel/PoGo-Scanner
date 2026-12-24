@@ -22,3 +22,25 @@ regions.json
 build/
 local.properties
 *.apk
+
+# Android Studio, chaves locais e dados pessoais
+.idea/
+*.iml
+.cxx/
+*.jks
+*.keystore
+*.p12
+key.properties
+keystore.properties
+*.aab
+*.apks
+*.db
+*.db-shm
+*.db-wal
+colecao*.csv
+pvp*.csv
+reides*.csv
+leitura*.csv
+.env
+.env.*
+!.env.example

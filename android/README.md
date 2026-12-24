@@ -1,52 +1,78 @@
-# IV de bolso · beta para Android
+# Guia do IV de Bolso para Android
 
-O aplicativo funciona sem o servidor Python. A versão de teste é destinada a celulares ARM64 com Android 11 ou superior. A compilação usa o SDK 35 e o modelo latino do ML Kit incorporado.
+[Baixar e instalar](../README.md) · [Exportar a coleção](#exportacao) · [Resolver problemas](#problemas) · [Compilar o app](../CONTRIBUTING.md)
 
-## Primeiro uso no Galaxy S23 FE
+## Captura e privacidade
 
-1. Copie o APK para o celular e abra em Meus Arquivos. Se o sistema pedir autorização para instalar a partir dessa fonte, confira o arquivo antes de permitir. Revogue essa autorização após instalar.
-2. Abra **IV de bolso** e toque em **Permitir sobreposição**. Procure IV de bolso na lista de aplicativos e habilite a permissão. Volte ao app.
-3. Toque em **Iniciar captura**. Se disponível, escolha compartilhar somente o Pokémon GO. O Android solicita autorização a cada nova sessão.
-4. Em modo retrato, abra a avaliação de um Pokémon e espere as barras pararem. Com **Ler e salvar sozinho** ligado, o cartão aparece sem tocar em nada; deslize para o próximo. Com a opção desligada, toque em **IV** e depois em **Salvar**.
-5. Mantenha **IV** pressionado e solte para encerrar. Também é possível parar pela tela inicial do app ou pelo indicador de captura do sistema.
+A sobreposição coloca o botão **IV** e o cartão acima do jogo. A captura permite ler a tela durante a sessão. A notificação de serviço indica quando a captura está ativa. O Android solicita autorização a cada sessão.
 
-Para atualizar, instale o APK novo por cima do antigo. Não desinstale, ou a coleção salva será apagada.
+O reconhecimento de texto usa o modelo local do ML Kit. O aplicativo mantém quadros temporários em memória e grava os registros da coleção no aparelho. Não salva capturas em disco nem tem permissão de internet. Se você compartilhar a tela inteira, outros aplicativos podem aparecer na captura. Prefira compartilhar só o jogo quando essa opção estiver disponível.
 
-## O que o app faz
+Arraste **IV** para reposicionar. Para encerrar, mantenha o botão recolhido pressionado e solte ou use **Encerrar captura** na tela inicial.
 
-- **Identificação:** o nome lido é comparado com a lista do PvPoke. Entre formas com o mesmo nome (Kanto e Alola), vale a que tem exatamente o PC, o PS e os IVs lidos em algum nível. Se mais de uma servir, o cartão mostra botões. Números que não servem para nenhuma não são salvos.
-- **PvP no cartão:** posição dos IVs na evolução final (GL, UL e LM), até o nível 50. Toque em **Mais** para ver cada estágio, com nível e PC.
-- **Copiar nome:** gera o apelido pelo modelo escolhido e copia. Você cola no jogo.
-- **Minha coleção:** filtros, destaques, análise completa (PvP, fortalecer, evoluir, purificar), correção e CSV.
-- **Ler golpes:** no cartão, toque em **Mais** e **Ler golpes**. Feche a avaliação e role a tela do Pokémon até os golpes. Também dá para informar à mão em **Minha coleção**.
-- **Fortaleceu ou evoluiu:** ao ler de novo, o cartão oferece **Comparar** com o registro antigo antes de atualizar.
-- **Reides e Atacantes por tipo:** sua equipe como está, com os melhores golpes ou evoluída no nível 40.
-- **Exportar:** `colecao.csv`, `pvp.csv` e `reides.csv`. A coluna `pokemon_id` é a mesma nos três e não muda ao fortalecer, evoluir ou restaurar o backup. CSVs antigos continuam aceitos.
-- **Pokédex, Reides e Montar time PvP:** funcionam sem a captura.
+## Catalogar e conferir
 
-## Nomes para copiar
+1. Ative **Ler e salvar sozinho, sem tocar** para registrar vários exemplares. Passe de um para outro com a avaliação aberta e espere o cartão atualizar. No modo manual, use **IV → Salvar**.
+2. Confira o PC, o PS máximo e os IVs de ataque, defesa e PS. Quando mais de uma forma combinar com os valores, escolha a correta no cartão. Para corrigir depois, abra **Minha coleção → exemplar → Corrigir espécie**.
+3. Se aparecer **É outro**, confirme só quando houver dois exemplares distintos com os mesmos dados. Uma troca rápida pode passar despercebida. Compare a contagem com a quantidade de exemplares lidos.
+4. Após fortalecer ou evoluir, procure **Comparar com…**. Confira os dois registros antes de usar **É o mesmo: atualizar**. Isso mantém o identificador anterior. Se forem diferentes, mantenha os dois.
+5. Confira **Sombroso** em **Mais**. A leitura pode detectar o texto de purificação, mas não reconhece todos os ícones, trajes, brilhantes ou sortudos.
 
-**Copiar nome** oferece o nome normal e um nome de PvP para cada evolução e liga em que o IV é bom. Um Charmander 0/13/15 pode ser copiado como `Chariz⁶²Ⓤ100`: Charizard, IV 62%, Ultraliga, melhor que 100% das combinações. Se nenhuma liga passar do mínimo, a evolução final de cada liga ainda é oferecida, com o aviso "abaixo do mínimo". Os códigos `{liga}`, `{pvp}` e `{pos}` também funcionam no nome normal: ele usa a evolução e a liga em que o IV é melhor. A espécie salva continua sendo a que foi lida, e o app reconhece o Charmander com nome de Charizard.
+### Registrar os golpes
 
-O mínimo compara a **posição** entre as 4096 combinações de IV: 90% são as 410 melhores. Ele não usa o produto dos atributos, que passa de 95% até para IVs ruins. Os modelos, o mínimo e as letras das ligas ficam em **Nomes para copiar**, na tela inicial. O mínimo também muda no cartão, em **Mais > Mínimo de PvP**.
+Com o exemplar identificado e salvo, abra **Mais → Ler golpes**. Feche a avaliação e role até os ataques do mesmo Pokémon. Confirme o exemplar se o PC não estiver visível e indique se existe um segundo golpe carregado quando solicitado. Para corrigir, use **Minha coleção → exemplar → Informar golpes**.
 
-## Limites
+Para começar com uma coleção grande, cadastre os IVs primeiro. Use **Hoje, incluindo golpes estimados** para identificar candidatos. Depois registre os golpes deles e recalcule em **Hoje, só com golpes confirmados**.
 
-- Sombrosos: marque no botão **Sombroso** do cartão. O app não reconhece brilhantes, sortudos, trajes nem o clima.
-- Se nome, PC, PS e IVs já estiverem salvos, o cartão fica laranja. Toque em **É outro** se for um exemplar diferente.
-- **Comparar** aparece quando os IVs são iguais e o PC subiu. Dois irmãos com os mesmos IVs também causam a pergunta: confira antes de tocar.
-- Reides são uma estimativa, sem esquivas. Golpes recentes podem não ter dados.
-- O app não sugere transferências nesta versão. Estar fora dos destaques não significa que o Pokémon pode ser descartado.
+## Entender o PvP e os apelidos
 
-## Privacidade
+Em **Nomes para copiar**, escolha os modelos normal e PvP, o mínimo e as letras da liga. No cartão, use **Mais → Mínimo de PvP** para ajustar o filtro ou **Copiar nome** para escolher uma opção. Cole o apelido no jogo manualmente.
 
-O app não tem permissão de internet, não grava imagens, não acessa a conta e não controla o jogo. Só os dados lidos ficam em um banco de dados neste celular. Ao compartilhar a tela inteira, outros aplicativos também passam pela captura. Encerre a sessão ao terminar.
+Um Charmander com IV 0/13/15 pode receber o nome `Chariz⁶²Ⓤ100`. A coleção continua registrando Charmander até que você atualize o exemplar.
 
-## Atualizar os dados do jogo
+| Parte | Significado |
+|---|---|
+| `Chariz` | Evolução avaliada, abreviada para o apelido caber em 12 caracteres |
+| `⁶²` | IV geral, calculado a partir de 28 pontos em 45 |
+| `Ⓤ` | Ultra-liga. G indica Grande, U indica Ultra e M indica Mestra. As letras também podem aparecer sem círculo. |
+| `100` | Primeiro lugar no ranking de IV da espécie nessa liga |
 
-Apague `ferramentas/cache`, execute `python ferramentas/gerar_dados.py` e recompile.
+O mínimo padrão de **90%** inclui as 410 primeiras posições entre as 4.096 combinações. Se nenhuma opção atingir o mínimo, o app ainda oferece evoluções finais com o aviso **abaixo do mínimo**. A nota competitiva da espécie é outro critério, ajustável em **Regras de destaque**.
 
-## Desenvolvimento
+O modelo padrão de PvP é `{nome}{iv^}{liga}{pvp}`. Troque `{pvp}` por `{pos}` para mostrar a posição ou por `{pvp^}` para usar números sobrescritos. Comece pelo nome para facilitar a releitura. Teste os símbolos em um exemplar antes de renomear vários.
 
-Abra esta pasta no Android Studio com JDK 17, Gradle 8.9, Android SDK Platform 35 e Build Tools 34.0.0. Com o Gradle disponível no PATH, execute `gradle :app:testDebugUnitTest :app:assembleDebug`. O APK fica em `app/build/outputs/apk/debug/app-debug.apk`. Neste computador, o script `compilar.ps1` usa as ferramentas locais já baixadas.
+## Montar times
 
+- **Reides** permite escolher chefe, dificuldade, clima e amizade. Compare a equipe atual com o potencial após trocar golpes ou evoluir e fortalecer. O modo ideal usa o catálogo. A simulação estima o dano sem esquivas e considera uma média dos golpes possíveis do chefe.
+- **Atacantes por tipo** usa um alvo neutro. Para considerar as fraquezas de um chefe específico, use **Reides**.
+- **Montar time PvP** procura três espécies com boas notas e poucas fraquezas compartilhadas. A opção **Considerar evoluções** permite sugerir outras fases. Mesmo desligada, o nível-alvo pode exigir fortalecimento. Confira o custo, os golpes atuais e os recomendados. A seleção não simula confrontos nem define a ordem de entrada.
+- **Copiar busca** gera uma consulta para colar no jogo. A combinação de espécie, PC e PS pode incluir exemplares extras. Confira os resultados.
+
+<a id="exportacao"></a>
+## Exportação e restauração
+
+Abra **Minha coleção → Exportar, importar e busca**. Salve os arquivos fora do aplicativo. Ao abrir em uma planilha, use UTF-8, separador ponto e vírgula e trate `pokemon_id` como texto.
+
+| Arquivo | Conteúdo | Pode restaurar a coleção? |
+|---|---|---|
+| `colecao.csv` | Registros, IVs, nível, espécie, estado sombroso, golpes cadastrados e identificador | Sim |
+| `pvp.csv` | Uma linha por estágio e liga elegível, com posição, nota e custos de fortalecimento | Não |
+| `reides.csv` | Até 20 atacantes por tipo | Não |
+| `reides-todos.csv` | Todos os atacantes classificados por tipo | Não |
+
+Use `pokemon_id` para relacionar as linhas das quatro exportações. No PvP, `percentual` compara o produto dos atributos com o melhor possível. Já `melhor_que_percentual` usa a posição no ranking e corresponde ao filtro de apelidos. Em reides, confira `golpes_confirmados` antes de comparar os atacantes.
+
+Para restaurar, selecione **Importar coleção** e escolha o `colecao.csv` original. Registros com identificador já presente mantêm os dados do celular. Confira a quantidade importada e as linhas ignoradas. Preserve uma cópia sem edições antes de abrir em planilhas. O backup não inclui preferências nem associações manuais de apelidos. O arquivo `leitura.csv` do scanner Python tem outro formato.
+
+<a id="problemas"></a>
+## Solução de problemas
+
+| Sintoma | O que conferir |
+|---|---|
+| **Iniciar captura** desativado | Abra **Permitir sobreposição**, encontre IV de bolso e volte após autorizar. |
+| Botão visível, mas sem leitura | Confira se compartilhou o jogo, abra a avaliação em retrato e espere as barras pararem. Teste o modo manual. |
+| Imagem preta | Encerre e reinicie a sessão. O sistema ou aplicativo de origem pode bloquear a captura. |
+| Nenhum atacante confirmado | Registre os golpes da coleção ou use o modo com estimativas para escolher quais conferir primeiro. |
+| Atualização recusada | Confira se o APK é da mesma origem e de versão superior. Uma assinatura diferente impede a atualização direta. Exporte os dados antes de qualquer desinstalação. |
+
+Se o problema persistir, [relate o erro](../CONTRIBUTING.md#relatar) sem enviar dados pessoais.

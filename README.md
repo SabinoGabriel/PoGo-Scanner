@@ -1,75 +1,43 @@
-﻿# pogo-scanner
+# IV de Bolso · PoGo Scanner
 
-Leitor local de avaliações do Pokémon GO para Windows. Processa vídeos e capturas de tela, sem acessar a conta ou controlar o celular.
+Leia a avaliação de um Pokémon no Android, compare suas evoluções para PvP e monte equipes de reide com os exemplares da sua coleção. O app processa a tela no celular, sem pedir login, acessar a internet ou controlar o jogo.
 
-## Preparação
+**[Baixar o APK 0.4.5 para Android](https://github.com/SabinoGabriel/PoGo-Scanner/raw/888a0d7e96f63cb3348e5c8953b797a587a042ce/android/IV-de-bolso.apk)** · [Guia do aplicativo](android/README.md) · [Scanner para Windows](scanner/README.md) · [Compilar e contribuir](CONTRIBUTING.md)
 
-Use Python 3.11 e Tesseract OCR em `C:\Program Files\Tesseract-OCR` ou configure a variável `TESSERACT_CMD` com o caminho do executável. Para instalar em uma pasta nova, execute no PowerShell:
+A versão de teste ocupa cerca de 21,4 MiB para baixar e exige **Android 11 ou superior e processador ARM64**. Você pode usar o aplicativo sem computador. Quem prefere analisar capturas ou gravações no Windows pode usar o scanner Python separadamente.
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+> **Já usa o aplicativo?** Antes de atualizar, abra **Minha coleção → Exportar, importar e busca → Exportar coleção** e guarde o `colecao.csv` fora do app. Instale a atualização sobre a versão anterior. Desinstalar apaga os dados locais.
+
+## Primeira leitura
+
+1. Baixe o APK no celular e abra o arquivo. Se o Android solicitar permissão para instalar por essa fonte, autorize apenas se confiar no arquivo e revogue a permissão depois.
+2. Abra **IV de bolso → Permitir sobreposição**. Selecione o aplicativo na lista do Android e volte.
+3. Toque em **Iniciar captura**. Se possível, compartilhe apenas o Pokémon GO. Encerre a captura antes de abrir telas com informações pessoais.
+4. Abra a avaliação de um Pokémon em modo retrato e aguarde as três barras pararem. No modo automático, o cartão aparece e a leitura é salva. No manual, toque em **IV → Salvar**.
+5. Confira nome, forma, PC, PS e IVs em **Minha coleção**. Faça algumas leituras antes de passar pela coleção inteira. Para parar, toque em **Encerrar captura** na tela inicial.
+
+## O que fazer com a coleção
+
+| Quero… | Onde começar |
+|---|---|
+| Escolher um apelido por evolução e liga | **Nomes para copiar** configura o modelo. **Copiar nome** no cartão mostra as opções. |
+| Montar um time para um chefe | Em **Reides**, selecione o chefe, a dificuldade e os bônus. Use golpes confirmados para avaliar sua equipe atual. |
+| Encontrar atacantes de um tipo | Em **Atacantes por tipo**, escolha o tipo e confira os golpes sugeridos. |
+| Preparar um trio de PvP | Em **Montar time PvP**, escolha a liga e decida se quer considerar evoluções. |
+| Analisar os dados no computador | [Exporte a coleção e os relatórios CSV](android/README.md#exportacao). Cruze os arquivos usando `pokemon_id`. |
+
+Os resultados dependem da leitura da tela e dos dados incluídos no APK. Confira as sugestões antes de gastar recursos. As equipes de PvP são recomendações por pontuação e cobertura de tipos. Os tempos de reide são estimativas.
+
+## Conferir o arquivo
+
+O APK é uma compilação de teste assinada, distribuída fora da Play Store. Para verificar o download no Windows, rode `Get-FileHash .\IV-de-bolso.apk -Algorithm SHA256` na pasta do arquivo e compare o resultado com o da versão 0.4.5.
+
+```text
+24B9404927892BFD0159BA42C0E4956DE44FA5D7A116BD3E6605477C3C3C9CFC
 ```
 
-A primeira leitura baixa o catálogo do PvPoke se faltar `cache/species.json`. As imagens ficam no computador.
+## Ajuda e fontes
 
-## Calibração
-
-Coloque o vídeo na pasta do projeto. Deixe a avaliação aberta e pause cerca de dois segundos por Pokémon. Escolha um instante com as barras já preenchidas. Também é possível usar um PNG, JPG, BMP ou WebP no lugar do vídeo.
-
-```powershell
-.\.venv\Scripts\python.exe -m scanner calibrar teste.mp4 --segundo 1 --visual
-```
-
-Arraste o mouse sobre cada área e pressione Enter para confirmar. Esc cancela sem salvar. Selecione, na ordem:
-
-1. PC ou CP com o número.
-2. Nome sem os ícones.
-3. PS atual e máximo, incluindo a barra entre os números.
-4. Barra de ataque inteira, incluindo a parte cinza.
-5. Barra de defesa inteira.
-6. Barra de PS inteira.
-7. Área onde aparece o Pokémon.
-
-Centralize cada barra no recorte, com pouca margem e sem o rótulo. Confira `saida/calibracao.png`. A configuração fica em `regions.json`. Repita se mudar o layout. Sem `--visual`, o comando só gera uma prévia.
-
-## Leitura
-
-```powershell
-.\.venv\Scripts\python.exe -m scanner ler teste.mp4
-.\.venv\Scripts\python.exe -m scanner ler captura.png
-```
-
-Abra `saida/teste/leitura.csv` e compare cada linha com o PNG indicado por `quadro`. Arquivos de mesmo nome-base usam a mesma pasta e podem sobrescrever resultados. Confira também o total de linhas. Uma troca muito rápida pode passar despercebida.
-
-- `revisar` e `motivo` indicam dúvidas, inclusive possíveis duplicatas. Sem configuração, todas as linhas vão para revisão.
-- `confianca` é o menor índice entre os três resultados do OCR e a semelhança do nome, de 0 a 100. Fica em zero se faltar um campo essencial ou houver barra incerta. Não é probabilidade de acerto e não confirma a forma.
-- Um IV vazio indica leitura inconclusiva. Zero indica uma barra vazia reconhecida. O percentual só aparece com os três IVs e corresponde à soma dividida por 45, multiplicada por 100.
-- Quando o nome corresponde a várias formas, confira `formas_possiveis`. O campo `id_especie` fica vazio. O scanner não reconhece a forma pela aparência.
-
-## Apelidos
-
-Opcionalmente, crie `apelidos.json` na raiz usando identificadores de `cache/species.json`. Use apelidos únicos. A comparação ignora acentos, pontuação e maiúsculas.
-
-```json
-{
-  "Fofinho": "stunfisk_galarian",
-  "Miau": "meowth_alolan"
-}
-```
-
-## Validação
-
-```powershell
-.\.venv\Scripts\python.exe -m pytest -q
-```
-
-Os testes usam imagens e vídeos sintéticos. Antes de processar a coleção, confira uma gravação de cerca de dez Pokémon com valores conhecidos, incluindo espécies repetidas, apelidos e formas regionais.
-
-## Usar pelo celular
-
-```powershell
-.\.venv\Scripts\python.exe -m scanner web
-```
-
-Abra no celular, na mesma rede Wi-Fi, o endereço que aparecer no terminal (ele inclui uma chave, nova a cada vez). Envie a gravação pela página. Os arquivos enviados e os resultados ficam em `saida/web-<data>/` no computador. A conexão é HTTP sem criptografia: use só na rede de casa. Se o Windows perguntar sobre o firewall, libere apenas redes privadas.
+- [Solução de problemas no Android](android/README.md#problemas) e [instruções para relatar um erro](CONTRIBUTING.md#relatar).
+- O [gerador do catálogo](android/ferramentas/gerar_dados.py) usa [PvPoke](https://github.com/pvpoke/pvpoke) para dados e rankings, [PoGoAPI](https://pogoapi.net/) para golpes, custos e evoluções e [PokeMiners](https://github.com/PokeMiners/pogo_assets) para textos em português. Os dados são incorporados à compilação e podem ficar desatualizados.
+- Projeto independente, sem vínculo oficial com os responsáveis pelo Pokémon GO. Consulte as regras do jogo antes de usar ferramentas de terceiros.
