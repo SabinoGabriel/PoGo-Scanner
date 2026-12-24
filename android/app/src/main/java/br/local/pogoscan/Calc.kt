@@ -8,7 +8,13 @@ enum class League(val title: String, val short: String, val cap: Int) {
 
 class PvpRank(val position: Int, val level: Double, val cp: Int, val percent: Double)
 class Cost(val dust: Int, val candy: Int, val xl: Int)
-class Attacker(val species: Species, val ivs: Ivs, val level: Double, val shadow: Boolean = false)
+/** [moves] null means every move of the species is allowed; [scan] is the saved Pokemon, if any. */
+class Attacker(val species: Species, val ivs: Ivs, val level: Double, val shadow: Boolean = false,
+    val moves: Moves? = null, val scan: Scan? = null)
+enum class RaidMode(val title: String) {
+    CONFIRMED("Hoje, só com golpes confirmados"), CURRENT("Hoje, incluindo golpes estimados"), OPTIMIZED("Minha equipe com os melhores golpes"),
+    POTENTIAL("Minha equipe evoluída no nível 40"), IDEAL("Ideal: todas as espécies")
+}
 class Boss(val species: Species, val tier: Tier)
 class RaidResult(val attacker: Attacker, val fast: Move, val charged: Move, val dps: Double, val tdo: Double) {
     val rating get() = (dps.pow(3) * tdo).pow(0.25)
@@ -25,8 +31,11 @@ enum class Weather(val title: String, vararg val types: String) {
     WINDY("Ventando", "flying", "dragon", "psychic"), SNOW("Neve", "ice", "steel"), FOG("Neblina", "dark", "ghost")
 }
 
-class Calc(val dex: Dex) {
-    private val products = HashMap<String, DoubleArray>()
+class Calc(val dex: Dex, var minScore: Int = 80) {
+    /** Sorted stat products, 32 KB each: only the most recent stay in memory. */
+    private val products = object : LinkedHashMap<String, DoubleArray>(256, .75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, DoubleArray>?) = size > 400
+    }
 
     /** Highest level (up to 50) that stays under the league cap, or null. */
     private fun topRow(s: Species, iv: Ivs, cap: Int): LevelRow? {
@@ -59,6 +68,19 @@ class Calc(val dex: Dex) {
         return PvpRank(1 + sorted.count { it > mine + 1e-6 }, row.level, dex.cp(s, iv, row.cpm), mine * 100 / sorted.last())
     }
 
+    /**
+     * Rank once fully evolved. With several final evolutions, the one where these IVs place best
+     * among those that are good in the league ([minScore] or more), or among all if none is.
+     */
+    fun peak(s: Species, iv: Ivs, league: League, currentLevel: Double = 1.0, shadow: Boolean = false): Pair<Species, PvpRank>? {
+        val ranked = dex.finals(s).mapNotNull { t -> rank(t, iv, league, currentLevel)?.let { t to it } }
+        return ranked.filter { it.first.score(league, shadow) >= minScore }.ifEmpty { ranked }.minByOrNull { it.second.position }
+    }
+
+    /** The final evolution where these IVs place best, whatever its strength in the league. */
+    fun bestIvPeak(s: Species, iv: Ivs, league: League, currentLevel: Double = 1.0) =
+        dex.finals(s).mapNotNull { t -> rank(t, iv, league, currentLevel)?.let { t to it } }.minByOrNull { it.second.position }
+
     fun cost(from: Double, to: Double, shadow: Boolean = false): Cost {
         val rows = dex.levels.filter { it.level >= from && it.level < to }
         val rate = if (shadow) 1.2 else 1.0
@@ -73,15 +95,17 @@ class Calc(val dex: Dex) {
         (if (move.type in attacker.types) 1.2 else 1.0) * dex.effectiveness(move.type, defender.types) *
             (if (move.type in weather.types) 1.2 else 1.0)
 
-    private fun moveset(s: Species) = s.fast.mapNotNull { dex.moves[it] }.filter { it.raidMs > 0 && it.raidEnergy > 0 } to
-        s.charged.mapNotNull { dex.moves[it] }.filter { it.raidMs > 0 && it.raidEnergy > 0 }
+    private fun moveset(s: Species, only: Moves? = null): Pair<List<Move>, List<Move>> {
+        fun usable(ids: List<String>) = ids.mapNotNull { dex.moves[it] }.filter { it.raidMs > 0 && it.raidEnergy > 0 }
+        return usable(only?.let { listOf(it.fast) } ?: s.fast) to usable(only?.charged ?: s.charged)
+    }
 
     private fun weave(fast: Move, fastDamage: Double, charged: Move, chargedDamage: Double, pause: Int = 0): Double {
         val n = charged.raidEnergy.toDouble() / fast.raidEnergy
         return (n * fastDamage + chargedDamage) * 1000 / (n * (fast.raidMs + pause) + charged.raidMs + pause)
     }
 
-    fun raid(a: Attacker, boss: Boss, weather: Weather = Weather.NONE, friendship: Double = 1.0): RaidResult? {
+    fun raid(a: Attacker, boss: Boss, weather: Weather = Weather.NONE, friendship: Double = 1.0, type: String? = null): RaidResult? {
         val cpm = dex.row(a.level).cpm
         val atk = (a.species.atk + a.ivs.atk) * cpm * if (a.shadow) 1.2 else 1.0
         val def = (a.species.def + a.ivs.def) * cpm * if (a.shadow) 1 / 1.2 else 1.0
@@ -93,13 +117,47 @@ class Calc(val dex: Dex) {
                 c, damage(c.raidPower, bossAtk, def, bonus(c, boss.species, a.species, weather)), 2000)
         } }.average().takeIf { !it.isNaN() } ?: (900 / def)
         val seconds = dex.hp(a.species, a.ivs, cpm) / incoming
-        val (fast, charged) = moveset(a.species)
+        val (fast, all) = moveset(a.species, a.moves)
+        val charged = all.filter { type == null || it.type == type }
         return fast.flatMap { f -> charged.map { c ->
             val dps = weave(f, damage(f.raidPower, atk, bossDef, bonus(f, a.species, boss.species, weather) * friendship),
                 c, damage(c.raidPower, atk, bossDef, bonus(c, a.species, boss.species, weather) * friendship))
             RaidResult(a, f, c, dps, dps * seconds)
         } }.maxByOrNull { it.rating }
     }
+
+    fun attackers(scans: List<Scan>, mode: RaidMode): List<Attacker> {
+        if (mode == RaidMode.IDEAL) return dex.all.filter { it.released && !it.mega }.map { Attacker(it, Ivs(15, 15, 15), 40.0) }
+        return scans.flatMap { e ->
+            val s = dex.byId[e.species] ?: return@flatMap emptyList()
+            when (mode) {
+                RaidMode.CONFIRMED -> if (e.moves == null) emptyList() else listOf(Attacker(s, e.ivs, e.level, e.shadow, e.moves, e))
+                RaidMode.CURRENT -> listOf(Attacker(s, e.ivs, e.level, e.shadow, e.moves, e))
+                RaidMode.OPTIMIZED -> listOf(Attacker(s, e.ivs, e.level, e.shadow, null, e))
+                else -> dex.finals(s).map { Attacker(it, e.ivs, maxOf(40.0, e.level), e.shadow, null, e) }
+            }
+        }
+    }
+
+    /** Best attackers against a boss, each saved Pokemon at most once. */
+    fun counters(attackers: List<Attacker>, boss: Boss, weather: Weather = Weather.NONE, friendship: Double = 1.0) =
+        ranked(attackers.mapNotNull { raid(it, boss, weather, friendship) })
+
+    /** Best attackers of one type, against a generic boss that neither resists nor is weak to it. */
+    fun byType(attackers: List<Attacker>, type: String) = ranked(attackers.mapNotNull { raid(it, generic, type = type) })
+
+    /** What is shown: estimates never push down, nor mix with, Pokemon whose moves are known. */
+    fun shown(results: List<RaidResult>, mode: RaidMode): List<RaidResult> {
+        if (mode != RaidMode.CURRENT) return results.take(20)
+        val (known, guessed) = results.partition { it.attacker.moves != null }
+        return known.take(20) + guessed.take(10)
+    }
+
+    private fun ranked(results: List<RaidResult>) = results.sortedByDescending { it.rating }
+        .distinctBy { it.attacker.scan?.id ?: it.attacker.species.id }
+
+    val generic = Boss(Species("alvo", 0, "Alvo", "Alvo", "", 200, 180, 200, emptyList(), "-", emptyList(), emptyList(), emptyList(),
+        emptySet(), 0, 0, listOf(0.0, 0.0, 0.0), listOf(emptyList(), emptyList(), emptyList()), false, "alvo", listOf(0.0, 0.0, 0.0)), Tier.FIVE)
 
     /** Levels, from the current one to 50, at which the fast move starts doing more damage. */
     fun breakpoints(r: RaidResult, boss: Boss, weather: Weather, friendship: Double): List<Pair<Double, Int>> {
@@ -113,11 +171,11 @@ class Calc(val dex: Dex) {
     }
 
     /** Best trio for a league: high scores and few weaknesses in common. */
-    fun team(entries: List<Scan>, league: League): List<Pair<Scan, Species>> {
+    fun team(entries: List<Scan>, league: League, evolve: Boolean = true): List<Pair<Scan, Species>> {
         val pool = entries.flatMap { e ->
             val base = dex.byId[e.species] ?: return@flatMap emptyList()
-            dex.line(base).filter { it.scores[league.ordinal] > 0 && rank(it, e.ivs, league, e.level) != null }
-                .map { Triple(e, it, it.scores[league.ordinal] + rank(it, e.ivs, league, e.level)!!.percent / 10) }
+            (if (evolve) dex.line(base) else listOf(base)).filter { it.score(league, e.shadow) > 0 && rank(it, e.ivs, league, e.level) != null }
+                .map { Triple(e, it, it.score(league, e.shadow) + rank(it, e.ivs, league, e.level)!!.percent / 10) }
         }.sortedByDescending { it.third }.distinctBy { it.second.id }.take(30)
         var best = emptyList<Triple<Scan, Species, Double>>()
         var top = Double.NEGATIVE_INFINITY

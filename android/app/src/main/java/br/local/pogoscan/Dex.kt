@@ -3,6 +3,9 @@ package br.local.pogoscan
 import java.text.Normalizer
 import kotlin.math.*
 
+/** Moves a shadow or purified Pokemon of any species may have. */
+val ANY_CHARGED = listOf("FRUSTRATION", "RETURN")
+
 data class Evolution(val id: String, val candy: Int)
 
 class Species(
@@ -10,9 +13,16 @@ class Species(
     val atk: Int, val def: Int, val sta: Int, val types: List<String>, val flags: String,
     val evolutions: List<Evolution>, val fast: List<String>, val charged: List<String>, val elite: Set<String>,
     val buddy: Int, val thirdMove: Int, val scores: List<Double>, val sets: List<List<String>>,
-    val released: Boolean, val family: String
+    val released: Boolean, val family: String, private val shadowScores: List<Double>
 ) {
     val label = if (form.isEmpty()) name else "$name ($form)"
+    /** PvPoke score, 0 when the species is not ranked in the league. */
+    fun score(league: League, shadow: Boolean = false) =
+        (if (shadow) shadowScores[league.ordinal] else 0.0).takeIf { it > 0 } ?: scores[league.ordinal]
+    /** True when the shadow version is not ranked and the score shown is the one of the normal version. */
+    fun borrowedScore(league: League, shadow: Boolean) = shadow && shadowScores[league.ordinal] <= 0 && scores[league.ordinal] > 0
+    val allCharged get() = charged + ANY_CHARGED
+    fun allows(m: Moves) = m.fast in fast && m.charged.all { it in allCharged }
     val mega get() = 'G' in flags
     /** Never suggested for transfer. */
     val protection get() = when {
@@ -59,7 +69,7 @@ class Dex(pokemon: Sequence<String>, moveRows: Sequence<String>, levelRows: Sequ
             listOf(c[8], c[9]).filter { it != "none" }, c[10],
             list(11).map { Evolution(it.substringBefore(":"), it.substringAfter(":").toInt()) },
             list(12), list(13), list(14).toSet(), c[15].toInt(), c[16].toInt(),
-            c.subList(17, 20).map { it.toDouble() }, listOf(list(20), list(21), list(22)), c[23] == "1", c[24])
+            c.subList(17, 20).map { it.toDouble() }, listOf(list(20), list(21), list(22)), c[23] == "1", c[24], c.subList(25, 28).map { it.toDouble() })
     }
     val byId = all.associateBy { it.id }
     val typeNames: List<String>
@@ -123,14 +133,41 @@ class Dex(pokemon: Sequence<String>, moveRows: Sequence<String>, levelRows: Sequ
         if (prefix.length >= 2) {
             val found = fits(names.filter { it.first.startsWith(prefix) }.map { it.second }.distinct())
             if (found.isNotEmpty()) return pick(found)
+            // Symbols in the name may be read as extra letters: offer the guesses, but never decide alone.
+            for (n in prefix.length - 1 downTo 4) {
+                val near = fits(names.filter { it.first.startsWith(prefix.take(n)) }.map { it.second }.distinct())
+                if (near.isNotEmpty()) return Identified(null, emptyList(), near.map { it.first }.take(8), "confirme a espécie")
+            }
         }
         val any = fits(all.filter { !it.mega && it.released })
         return Identified(null, emptyList(), any.map { it.first }.take(8), "apelido: escolha a espécie")
     }
 
+    /** The moves of this species found among the lines of text, or null if there is no complete set. */
+    fun readMoves(s: Species, lines: List<String>): Moves? {
+        // Long names may take two lines.
+        val texts = (lines + lines.zipWithNext { a, b -> "$a $b" }).map { t -> normalize(t).filter { it.isLetter() } }.filter { it.length >= 3 }
+        val own = (s.fast + s.allCharged).mapNotNull { moves[it] }.map { it to normalize(it.name).filter { c -> c.isLetter() } }
+        // Each text counts for its closest move only; a tie is not a reading.
+        val seen = texts.mapNotNull { t ->
+            val scored = own.map { (m, name) -> m to min(2, name.length / 6).let { limit -> distance(t, name, limit).takeIf { it <= limit } ?: 99 } }
+            val best = scored.minOf { it.second }
+            scored.filter { it.second == best }.singleOrNull()?.first?.takeIf { best < 99 }
+        }.distinct()
+        val fast = seen.filter { it.isFast }
+        val charged = seen.filter { !it.isFast }
+        return if (fast.size == 1 && charged.size in 1..2) Moves(fast[0].id, charged.map { it.id }) else null
+    }
+
     /** The species itself plus everything it can still evolve into. */
     fun line(s: Species): List<Species> =
         (listOf(s) + s.evolutions.mapNotNull { byId[it.id] }.flatMap { line(it) }).distinct()
+
+    /** Last stages of the evolution line; the species itself when it does not evolve. */
+    fun finals(s: Species): List<Species> {
+        val ends = line(s).filter { t -> t.evolutions.none { it.id in byId } }
+        return ends.filter { it.released }.ifEmpty { ends }
+    }
 
     companion object {
         private fun Sequence<String>.rows() = filter { it.isNotBlank() }.map { it.split("\t") }.toList()

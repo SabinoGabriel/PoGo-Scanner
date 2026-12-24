@@ -131,7 +131,8 @@ def main() -> None:
             p.get("buddyDistance") or 0, p.get("thirdMoveCost") or 0,
             *(scores.get((sid, c), 0) for c in ("1500", "2500", "10000")),
             *(sets.get((sid, c), "") for c in ("1500", "2500", "10000")),
-            1 if p.get("released", True) else 0, family.get("id", sid)])
+            1 if p.get("released", True) else 0, family.get("id", sid),
+            *(scores.get((sid + "_shadow", c), 0) for c in ("1500", "2500", "10000"))])
     write("pokemon.tsv", rows)
 
     # levels: cp multiplier and the cost to go up half a level

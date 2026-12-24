@@ -2,6 +2,22 @@ package br.local.pogoscan
 
 import kotlin.math.*
 
+/**
+ * Notices a swipe between two Pokemon with equal numbers: the bars disappear or fill up again,
+ * something that never happens while the same Pokemon stays on the screen.
+ */
+class SwipeWatcher {
+    private var full = 0
+    var swiped = false
+        private set
+    fun see(bars: List<Int?>) {
+        if (bars.size != 3) { if (full > 0) swiped = true }
+        else if (null !in bars && bars.filterNotNull().sum() < full) swiped = true
+    }
+    /** A reading was accepted; start watching from it. */
+    fun accept(ivs: Ivs?) { full = ivs?.total ?: 0; swiped = false }
+}
+
 object Appraisal {
     data class Line(val text:String,val y:Float)
     data class Track(val x:Int,val end:Int,val y:Int,val value:Int?)

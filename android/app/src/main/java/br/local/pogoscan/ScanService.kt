@@ -30,6 +30,7 @@ class ScanService : Service() {
     private var waiting = false
     private var busy = false
     private var expanded = false
+    private var dragged = false // the open card was moved by hand
     private lateinit var app:App
 
     // Reading being shown
@@ -37,8 +38,18 @@ class ScanService : Service() {
     private var species:Species? = null
     private var options = emptyList<Species>()
     private var shadow = false
+    private var readShadow = false // what the screen itself showed
     private var saved:Scan? = null
     private var saveNote = ""
+    private var repeated = false
+    private var compact = false
+    private var bubbleY = 350
+    private var older = emptyList<Scan>() // saved records that may be this Pokemon before growing
+
+    // Reading the moves: waits for the user to scroll the Pokemon's own screen
+    private var movesFor:Scan? = null
+    private var pendingMoves:Moves? = null
+    private var paused = false // a question is on the card: do not replace it
 
     // Automatic mode
     private var lastSignature:BooleanArray? = null
@@ -47,6 +58,7 @@ class ScanService : Service() {
     private var pendingRaw:Raw? = null
     private var committed:Raw? = null
     private var misses = 0
+    private val swipe = SwipeWatcher()
     private val params = WindowManager.LayoutParams(-2,-2,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply {
         gravity = Gravity.TOP or Gravity.START
@@ -122,6 +134,7 @@ class ScanService : Service() {
                     val dy = (e.rawY-y).toInt()
                     if (abs(dx)+abs(dy)>dp(8)) moved=true
                     if (moved) {
+                        if (expanded) dragged=true
                         params.x = (left+dx).coerceAtLeast(0)
                         params.y = (top+dy).coerceAtLeast(0)
                         wm.updateViewLayout(root,params)
@@ -129,7 +142,7 @@ class ScanService : Service() {
                 }
                 MotionEvent.ACTION_UP -> if (!moved) {
                     when {
-                        expanded -> render(null)
+                        expanded -> { movesFor=null; paused=false; render(null) }
                         e.eventTime-e.downTime > 650 -> stopSelf()
                         !busy -> capture()
                     }
@@ -149,7 +162,7 @@ class ScanService : Service() {
         buttons.removeAllViews()
         val pad=dp(if (expanded) 10 else 0)
         overlay?.setPadding(pad,pad,pad,pad)
-        overlay?.background=block("#116959",if (expanded) 16 else 28)
+        overlay?.background=block(if (expanded && attention()) "#8A4B08" else "#116959",if (expanded) 16 else 28)
         text.layoutParams=LinearLayout.LayoutParams(-1,if (expanded) -2 else dp(56))
         params.width=dp(if (expanded) 320 else 56)
         params.height=if (expanded) -2 else dp(56)
@@ -157,6 +170,11 @@ class ScanService : Service() {
     private fun render(message:String?) {
         val v = overlay ?: return
         busy=false
+        if (message != null && !expanded) {
+            bubbleY=params.y
+            params.y=minOf(params.y,wm.maximumWindowMetrics.bounds.height()*12/100)
+        } else if (message == null && expanded && !dragged) params.y=bubbleY
+        if (message == null) dragged=false
         expanded=message!=null
         v.alpha=1f
         layout(message ?: "IV")
@@ -186,13 +204,18 @@ class ScanService : Service() {
         saveNote=""
         species=null
         shadow=looksShadow
+        readShadow=looksShadow
+        repeated=false
+        older=emptyList()
+        compact=save
         val found=app.dex.identify(reading,app.store.aliases())
         species=found.species
         options=found.options
         if (save) save()
         showCard()
     }
-    private fun save() {
+    private fun attention() = raw?.complete != true || species == null || repeated || older.isNotEmpty()
+    private fun save(another:Boolean=false) {
         val r = raw ?: return
         if (!r.complete) { saveNote="Não salvo: leitura incompleta"; return }
         val found = identified() ?: return
@@ -202,11 +225,13 @@ class ScanService : Service() {
             return
         }
         val scan = Scan(0,System.currentTimeMillis(),r.name!!,found.species?.id ?: "",r.cp!!,r.hp!!,r.ivs!!,found.levels.firstOrNull() ?: 1.0,shadow)
-        val (stored,new) = app.store.save(scan)
+        val (stored,new) = app.store.save(scan,another)
         saved=stored
         shadow=stored.shadow
+        repeated=!new
         if (species == null) species=app.dex.byId[stored.species]
-        saveNote=if (new) "✓ Salvo (${app.store.count()} na coleção)" else "✓ Já estava na coleção"
+        older=if (new && !another) app.store.all().filter { it.grewInto(stored,app.dex) } else emptyList()
+        saveNote=if (older.isNotEmpty()) "✓ Salvo. É um destes, que cresceu?" else if (new) "✓ Salvo (${app.store.count()} na coleção)" else "Números iguais a um já salvo. É outro exemplar?"
     }
     private fun choose(s:Species) {
         val r = raw ?: return
@@ -215,30 +240,107 @@ class ScanService : Service() {
         // A real species name must stay ambiguous for the next Pokemon; only nicknames are remembered.
         if (app.dex.find(r.name!!).isEmpty()) app.store.remember(r.name,s.id)
         species=s
-        saved?.let { saved=it.copy(species=s.id,level=levels.first()).also(app.store::update) }
+        saved?.let { saved=it.withSpecies(s,levels.first()).also(app.store::update) }
         showCard()
     }
     private fun showCard() {
         val r = raw ?: return
         val found = identified() ?: return
-        render(app.report.card(r,found,shadow) + if (saveNote.isEmpty()) "" else "\n$saveNote")
+        render(app.report.card(r,found,shadow,compact) + if (saveNote.isEmpty()) "" else "\n$saveNote")
         if (found.species == null) options.take(8).chunked(2).forEach { pair ->
             row(pair.map { s -> (s.form.takeIf { it.isNotEmpty() && options.all { o -> o.dex == s.dex } } ?: s.label) to { choose(s) } })
         }
+        older.take(3).forEach { old -> row(listOf("Comparar com ${app.report.title(old)} PC ${old.cp}" to { confirmGrowth(old) })) }
         val actions = mutableListOf<Pair<String,()->Unit>>()
         found.species?.let { s -> actions += "Copiar nome" to {
-            val name = app.nickname(s,r.ivs!!,found.levels.first())
+            val name = app.nickname(s,r.ivs!!,found.levels.first(),shadow)
             app.copy(name)
             toast("Copiado: $name")
         } }
         if (r.complete && saved == null) actions += "Salvar" to { save(); showCard() }
-        if (r.complete) actions += (if (shadow) "✓ Sombroso" else "Sombroso") to {
+        if (repeated) actions += "É outro" to {
+            // Same numbers, different Pokemon: identify again, since the form may be another one.
+            val fresh = app.dex.identify(r,app.store.aliases())
+            species=fresh.species
+            options=fresh.options
+            shadow=readShadow
+            save(another=true)
+            showCard()
+        }
+        if (compact) actions += "Mais" to { compact=false; showCard() }
+        else if (r.complete) actions += (if (shadow) "✓ Sombroso" else "Sombroso") to {
             shadow=!shadow
             saved?.let { saved=it.copy(shadow=shadow).also(app.store::update) }
             showCard()
         }
+        if (!compact && saved != null && found.species != null) actions += "Ler golpes" to { waitForMoves() }
         actions += "Fechar" to { render(null) }
-        row(actions)
+        actions.chunked(3).forEach(::row)
+    }
+    private fun confirmGrowth(old:Scan) {
+        val new = saved ?: return
+        paused=true
+        render(app.report.growth(old,new))
+        row(listOf("É o mesmo: atualizar" to {
+            paused=false
+            saved=app.store.merge(old,new)
+            shadow=saved!!.shadow
+            older=emptyList()
+            saveNote="✓ Registro atualizado"
+            showCard()
+        }, "São diferentes" to { paused=false; older=emptyList(); saveNote="✓ Salvo como outro exemplar"; showCard() }))
+        row(listOf("Voltar" to { paused=false; showCard() }))
+    }
+    private fun waitForMoves() {
+        movesFor=saved
+        pendingMoves=null
+        render("Golpes de ${species?.label}\nFeche a avaliação deste Pokémon e role a tela até os golpes aparecerem.")
+        row(listOf("Cancelar" to { movesFor=null; showCard() }))
+    }
+    /** The second charged move may be off the screen, unless the game offers to unlock it. */
+    private fun checkSecond(target:Scan, s:Species, moves:Moves, single:Boolean) {
+        if (single || moves.charged.size == 2) { storeMoves(target,moves); return }
+        paused=true
+        render("Li um golpe carregado: ${app.report.moves(moves)}\n${s.label} tem um segundo?")
+        row(listOf("Não, só este" to { storeMoves(target,moves) }, "Tem outro" to {
+            render("Qual é o segundo golpe carregado?")
+            s.allCharged.filter { it !in moves.charged }.chunked(3).forEach { ids ->
+                row(ids.map { id -> (app.dex.moves[id]?.name ?: id) to { storeMoves(target,moves.copy(charged=moves.charged+id)) } })
+            }
+        }, "Ler de novo" to { paused=false; waitForMoves() }))
+    }
+    private fun storeMoves(target:Scan, moves:Moves) {
+        paused=false
+        saved=target.copy(moves=moves).also(app.store::update)
+        saveNote="✓ Golpes: ${app.report.moves(moves)}"
+        showCard()
+    }
+    private fun lookForMoves(target:Scan) {
+        val s = app.dex.byId[target.species]
+        if (s == null) { movesFor=null; return }
+        val bitmap = grab() ?: return
+        busy=true
+        val height = bitmap.height
+        ocr.process(InputImage.fromBitmap(bitmap,0)).addOnSuccessListener { result ->
+            busy=false
+            if (overlay == null || movesFor != target) return@addOnSuccessListener
+            val lines = result.textBlocks.flatMap { it.lines }.sortedBy { it.boundingBox?.top ?: 0 }
+            val cp = Appraisal.parse(lines.mapNotNull { l -> l.boundingBox?.let { Appraisal.Line(l.text,it.exactCenterY()/height) } },emptyList()).cp
+            // Another Pokemon is on the screen.
+            val moves = if (cp != null && cp != target.cp) null else app.dex.readMoves(s,lines.map { it.text })
+            if (moves != null && moves == pendingMoves) {
+                movesFor=null
+                val single = lines.any { Dex.normalize(it.text) in listOf("novoataque","newattack") }
+                // The CP on the same screen proves whose moves these are.
+                if (cp == target.cp) checkSecond(target,s,moves,single) else {
+                    paused=true
+                    render("Golpes lidos: ${app.report.moves(moves)}\nO PC não aparece junto. São mesmo de ${s.label} PC ${target.cp}?")
+                    row(listOf("Sim" to { checkSecond(target,s,moves,single) }, "Ler de novo" to { paused=false; waitForMoves() },
+                        "Cancelar" to { paused=false; showCard() }))
+                }
+            }
+            pendingMoves=moves
+        }.addOnFailureListener { busy=false }.addOnCompleteListener { bitmap.recycle() }
     }
 
     private val timeout = Runnable {
@@ -260,18 +362,21 @@ class ScanService : Service() {
     /** Automatic mode: a cheap look at the bars, and OCR only for a new and steady screen. */
     private val tick = object:Runnable {
         override fun run() {
-            handler.postDelayed(this,500)
+            handler.postDelayed(this,350)
             try { look() } catch (e:Exception) { busy=false }
         }
         private fun look() {
-            if (!app.auto || busy || waiting || latest == null) return
+            if (busy || waiting || paused || latest == null) return
+            movesFor?.let { lookForMoves(it); return }
+            if (!app.auto) return
             val bitmap = grab() ?: return
             if (bitmap.width >= bitmap.height) { bitmap.recycle(); return }
             val (pixels,h) = shrink(bitmap)
             val bars = Appraisal.bars(pixels,h)
+            if (committed != null) swipe.see(bars)
             if (bars.size != 3) {
                 bitmap.recycle()
-                if (++misses == 3) {
+                if (++misses == 4) {
                     val shown = committed != null
                     lastSignature=null; doneSignature=null; pendingRaw=null; committed=null
                     // Keep the card open while a choice is still pending.
@@ -283,7 +388,7 @@ class ScanService : Service() {
             val now = Appraisal.signature(pixels,h,bars)
             val steady = Appraisal.similar(now,lastSignature)
             lastSignature=now
-            val known = Appraisal.similar(now,doneSignature) && SystemClock.elapsedRealtime()-doneAt < 3000
+            val known = Appraisal.similar(now,doneSignature) && SystemClock.elapsedRealtime()-doneAt < 3000 && !swipe.swiped
             if (!steady) doneSignature=null // moving: maybe a swipe to a similar Pokemon
             if (!steady || known) { bitmap.recycle(); return }
             busy=true
@@ -293,8 +398,9 @@ class ScanService : Service() {
                 if (reading != null && reading == pendingRaw) {
                     doneSignature=now
                     doneAt=SystemClock.elapsedRealtime()
-                    if (reading != committed) {
+                    if (reading != committed || swipe.swiped) {
                         committed=reading
+                        swipe.accept(reading.ivs)
                         present(reading,looksShadow,save=true)
                     }
                 }
@@ -319,7 +425,7 @@ class ScanService : Service() {
     }
     /** Text of the card seen in the capture. Sharing only the game leaves the card out. */
     private fun isOwnText(line:String, box:Rect, card:Rect):Boolean {
-        val mine = Dex.normalize(text.text.toString()+" Copiar nome Salvar Sombroso Fechar")
+        val mine = Dex.normalize(text.text.toString()+" Copiar nome Salvar Sombroso Fechar Mais É outro")
         return Rect.intersects(box,card) && Dex.normalize(line).let { it.length > 2 && it in mine }
     }
     private fun newReader(w:Int,h:Int):ImageReader {

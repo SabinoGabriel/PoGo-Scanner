@@ -1,24 +1,57 @@
 package br.local.pogoscan
 
+data class Moves(val fast: String, val charged: List<String>)
+
 /** One saved Pokemon. */
 data class Scan(
     val id: Long, val time: Long, val nameRead: String, val species: String,
-    val cp: Int, val hp: Int, val ivs: Ivs, val level: Double, val shadow: Boolean
-)
+    val cp: Int, val hp: Int, val ivs: Ivs, val level: Double, val shadow: Boolean,
+    val moves: Moves? = null,
+    /** Identifies this Pokemon forever: through power ups, evolutions, exports and backups. */
+    val uid: String = ""
+) {
+    /** Whether [read] may be this same Pokemon seen again. Known and different species never are. */
+    fun matches(read: Scan) = cp == read.cp && hp == read.hp && ivs == read.ivs &&
+        if (species.isNotEmpty() && read.species.isNotEmpty()) species == read.species else nameRead == read.nameRead
+
+    /** Whether [read] looks like this Pokemon after powering up or evolving: IVs never change. */
+    fun grewInto(read: Scan, dex: Dex): Boolean {
+        val before = dex.byId[species] ?: return false
+        return id != read.id && ivs == read.ivs && read.cp > cp && read.level >= level && dex.line(before).any { it.id == read.species }
+    }
+
+    /** Changes the species; moves the new one cannot have are dropped. */
+    fun withSpecies(s: Species, newLevel: Double) = copy(species = s.id, level = newLevel, moves = moves?.takeIf { s.allows(it) })
+
+    /** This record with the numbers of the newer reading. Evolving changes the moves. */
+    fun updatedWith(read: Scan) = copy(time = read.time, nameRead = read.nameRead, species = read.species, cp = read.cp, hp = read.hp,
+        level = read.level, shadow = shadow || read.shadow, moves = read.moves ?: moves.takeIf { species == read.species })
+}
 
 enum class Verdict(val title: String) { KEEP("GUARDAR"), REVIEW("CONFERIR"), TRANSFER("CANDIDATO A TRANSFERIR") }
 class Advice(val verdict: Verdict, val reason: String)
 
-class Advisor(private val calc: Calc, private val minPercent: Int = 91, private val maxRank: Int = 100, private val minScore: Int = 80) {
+class Advisor(private val calc: Calc, private val minPercent: Int = 91, private val maxRank: Int = 100) {
     private val dex = calc.dex
 
     /** Best useful league placing of the Pokemon or of one of its evolutions. */
-    fun bestPvp(s: Species, ivs: Ivs, level: Double): Triple<Species, League, PvpRank>? =
+    fun bestPvp(s: Species, ivs: Ivs, level: Double, shadow: Boolean = false): Triple<Species, League, PvpRank>? =
         listOf(League.GREAT, League.ULTRA).flatMap { league ->
-            dex.line(s).filter { it.scores[league.ordinal] >= minScore }
+            dex.line(s).filter { it.score(league, shadow) >= calc.minScore }
                 .mapNotNull { t -> calc.rank(t, ivs, league, level)?.let { Triple(t, league, it) } }
         }.minByOrNull { it.third.position }
 
+    /** What stands out in this Pokemon, or an empty list. */
+    fun highlights(s: Species?, ivs: Ivs, level: Double, shadow: Boolean = false): List<String> {
+        val out = mutableListOf<String>()
+        if (ivs.percent >= minPercent) out += "IV ${ivs.percent}%"
+        if (ivs.total == 0) out += "IV 0/0/0"
+        if (s != null) bestPvp(s, ivs, level, shadow)?.takeIf { it.third.position <= maxRank }
+            ?.let { out += "${it.first.label} nº ${it.third.position} na ${it.second.title}" }
+        return out
+    }
+
+    // Transfer suggestions: tested, but not shown in the app for now.
     fun advise(s: Species?, ivs: Ivs?, level: Double, shadow: Boolean): Advice {
         if (s == null || ivs == null) return Advice(Verdict.REVIEW, "espécie ou leitura não confirmada")
         s.protection?.let { return Advice(Verdict.KEEP, "$it: protegido") }
@@ -71,13 +104,26 @@ class Advisor(private val calc: Calc, private val minPercent: Int = 91, private 
         val PROTECTED = listOf("brilhante", "sortudo", "sombroso", "purificado", "lendário", "mítico", "ultracriatura",
             "traje", "favorito", "fundo", "dinamax", "gigamax").joinToString("") { "&!$it" }
 
+        /** Search that brings a whole team at once. It may also show a crossed combination. */
+        fun teamSearch(team: List<Scan>, dex: Dex) = team.mapNotNull { dex.byId[it.species]?.dex }.distinct().joinToString(",") + "&" +
+            team.map { "pc${it.cp}" }.distinct().joinToString(",") + "&" + team.map { "ps${it.hp}" }.distinct().joinToString(",")
+
         const val NAME_LIMIT = 12
 
+        private const val CIRCLED = "⓪①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮"
+        private const val RAISED = "⁰¹²³⁴⁵⁶⁷⁸⁹"
+        private val REGION = mapOf("Alola" to "Ⓐ", "Galar" to "Ⓖ", "Hisui" to "Ⓗ", "Paldea" to "Ⓟ")
+
         /** Fills the template and shortens the species name so the result fits in the game's limit. */
-        fun nickname(template: String, s: Species, ivs: Ivs, level: Double, great: Int?, ultra: Int?): String {
-            val rest = template.replace("{iv}", "${ivs.percent}").replace("{a}", "${ivs.atk}").replace("{d}", "${ivs.def}")
-                .replace("{p}", "${ivs.sta}").replace("{nv}", "${level.toInt()}")
-                .replace("{gl}", great?.toString() ?: "").replace("{ul}", ultra?.toString() ?: "")
+        fun nickname(template: String, s: Species, ivs: Ivs, level: Double, ranks: List<Int?>, shadow: Boolean): String {
+            // "Alola" is also the home region of Alolan species; only real variants get the letter.
+            val region = if (s.id.endsWith("_alolan") || s.form != "Alola") REGION[s.form].takeIf { "_" in s.id } else null
+            val rest = template.replace("{iv}", "${ivs.percent}")
+                .replace("{iv^}", "${ivs.percent}".map { RAISED[it - '0'] }.joinToString(""))
+                .replace("{adp}", listOf(ivs.atk, ivs.def, ivs.sta).map { CIRCLED[it] }.joinToString(""))
+                .replace("{a}", "${ivs.atk}").replace("{d}", "${ivs.def}").replace("{p}", "${ivs.sta}")
+                .replace("{nv}", "${level.toInt()}").replace("{forma}", region ?: "").replace("{s}", if (shadow) "★" else "")
+                .replace("{gl}", ranks[0]?.toString() ?: "").replace("{ul}", ranks[1]?.toString() ?: "").replace("{lm}", ranks[2]?.toString() ?: "")
             val room = (NAME_LIMIT - rest.replace("{nome}", "").length).coerceAtLeast(0)
             return rest.replaceFirst("{nome}", s.name.take(room).trim()).replace("{nome}", "").take(NAME_LIMIT)
         }

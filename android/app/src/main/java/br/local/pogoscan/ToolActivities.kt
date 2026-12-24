@@ -37,23 +37,52 @@ class RaidActivity : Activity() {
         val tier = page.spinner(Tier.values().map { it.title }).apply { setSelection(Tier.FIVE.ordinal) }
         val weather = page.spinner(Weather.values().map { it.title })
         val friends = page.spinner(listOf("Sem amizade", "Bom amigo", "Grande amigo", "Ultra-amigo", "Melhor amigo"))
-        val mine = Switch(this).apply { text = "Só os da minha coleção"; textSize = 16f; isChecked = app.store.count() > 0 }
-        page.addView(mine)
+        val modes = page.spinner(RaidMode.values().map { it.title })
+        var team = emptyList<Scan>()
         lateinit var text: TextView
         page.button("Calcular") {
             val target = boss ?: return@button toast("Escolha o chefe.")
             val b = Boss(target, Tier.values()[tier.selectedItemPosition])
             val w = Weather.values()[weather.selectedItemPosition]
             val f = listOf(1.0, 1.03, 1.05, 1.07, 1.1)[friends.selectedItemPosition]
-            val own = mine.isChecked
+            val mode = RaidMode.values()[modes.selectedItemPosition]
             text.text = "Calculando..."
             background({
-                val attackers = if (own) app.store.all().mapNotNull { e -> app.dex.byId[e.species]?.let { Attacker(it, e.ivs, e.level, e.shadow) } }
-                else app.dex.all.filter { it.released && !it.mega }.map { Attacker(it, Ivs(15, 15, 15), 40.0) }
-                val best = attackers.mapNotNull { app.calc.raid(it, b, w, f) }.sortedByDescending { it.rating }.take(if (own) 12 else 20)
-                app.report.raid(best, b, w, f)
-            }) { text.text = it + if (own) "\n\nO app não lê os golpes: considera os melhores que cada um pode ter." else "\n\nTodos no nível 40 com IV perfeito." }
+                val best = app.calc.shown(app.calc.counters(app.calc.attackers(app.store.all(), mode), b, w, f), mode)
+                best to app.report.raid(best, b, w, f, mode)
+            }) { (best, report) -> team = best.take(6).mapNotNull { it.attacker.scan }; text.text = report }
         }
+        page.button("Copiar busca dos 6 primeiros") { copySearch(app, team) }
+        text = result(page)
+    }
+}
+
+private fun Activity.copySearch(app: App, team: List<Scan>) {
+    if (team.isEmpty()) return toast("Calcule primeiro uma equipe da sua coleção.")
+    app.copy(Advisor.teamSearch(team, app.dex))
+    toast("Copiado. Cole na busca do jogo e confira: pode aparecer algum a mais.")
+}
+
+class TypeActivity : Activity() {
+    override fun onCreate(saved: Bundle?) {
+        super.onCreate(saved)
+        val app = App.get(this)
+        val page = column("Atacantes por tipo")
+        setContentView(page)
+        val types = page.spinner(app.dex.typeNames.map { Report.TYPES[it] ?: it })
+        val modes = page.spinner(RaidMode.values().map { it.title })
+        var team = emptyList<Scan>()
+        lateinit var text: TextView
+        page.button("Calcular") {
+            val type = app.dex.typeNames[types.selectedItemPosition]
+            val mode = RaidMode.values()[modes.selectedItemPosition]
+            text.text = "Calculando..."
+            background({ app.calc.shown(app.calc.byType(app.calc.attackers(app.store.all(), mode), type), mode) }) { best ->
+                team = best.take(6).mapNotNull { it.attacker.scan }
+                text.text = app.report.byType(best, mode)
+            }
+        }
+        page.button("Copiar busca dos 6 primeiros") { copySearch(app, team) }
         text = result(page)
     }
 }
@@ -65,22 +94,30 @@ class TeamActivity : Activity() {
         val page = column("Montar time PvP")
         setContentView(page)
         val leagues = page.spinner(League.values().map { it.title })
+        val evolve = Switch(this).apply { text = "Considerar evoluções"; textSize = 16f; isChecked = true }
+        page.addView(evolve)
+        var trio = emptyList<Scan>()
         lateinit var text: TextView
         page.button("Montar com a minha coleção") {
             val league = League.values()[leagues.selectedItemPosition]
+            val all = evolve.isChecked
             text.text = "Calculando..."
-            background({ app.calc.team(app.store.all(), league) }) { team ->
+            background({ app.calc.team(app.store.all(), league, all) }) { team ->
+                trio = team.map { it.first }
                 text.text = if (team.isEmpty()) "Faltam Pokémon na coleção que sirvam para esta liga."
                 else team.joinToString("\n\n") { (e, s) ->
                     val r = app.calc.rank(s, e.ivs, league, e.level)!!
                     val c = app.calc.cost(e.level, r.level, e.shadow)
                     val from = if (s.id != e.species) "evoluir ${app.dex.byId[e.species]?.label}, " else ""
-                    "${s.label}\n$from" + "hoje PC ${e.cp}, IV ${e.ivs} (nº ${r.position})\nmeta: PC ${r.cp} no nível ${Report.num(r.level)}, " +
-                        "${c.dust} poeira, ${c.candy} doces, ${c.xl} GG\ngolpes: " +
-                        s.sets[league.ordinal].joinToString(", ") { app.dex.moves[it]?.name ?: it }
-                } + "\n\nEscolha pela pontuação do PvPoke e por poucas fraquezas em comum. Não simula batalhas."
+                    val wanted = s.sets[league.ordinal]
+                    "${s.label} · nota ${app.report.score(s, league, e.shadow)}\n$from" + "hoje PC ${e.cp}, IV ${e.ivs} (${r.position}º)\n" +
+                        "meta: PC ${r.cp} no nível ${Report.num(r.level)}, ${c.dust} poeira, ${c.candy} doces, ${c.xl} GG\n" +
+                        "golpes recomendados: " + wanted.joinToString(", ") { (app.dex.moves[it]?.name ?: it) + if (it in s.elite) "*" else "" } +
+                        "\ngolpes atuais: ${app.report.moves(e.moves)}"
+                } + "\n\n* golpe de MT de elite ou evento. Escolha pela pontuação do PvPoke e por poucas fraquezas em comum. Não simula batalhas."
             }
         }
+        page.button("Copiar busca do time") { copySearch(app, trio) }
         text = result(page)
     }
 }

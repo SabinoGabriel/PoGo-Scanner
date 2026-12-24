@@ -25,11 +25,16 @@ class App private constructor(private val context: Context) {
         get() = prefs.getInt("pvp", 100)
         set(v) = prefs.edit().putInt("pvp", v).apply()
 
+    var minScore: Int
+        get() = prefs.getInt("nota", 80)
+        set(v) { prefs.edit().putInt("nota", v).apply(); calc.minScore = v }
+    init { calc.minScore = minScore }
+
     val advisor get() = Advisor(calc, minPercent, maxRank)
     val report get() = Report(calc, advisor)
 
-    fun nickname(s: Species, ivs: Ivs, level: Double) = Advisor.nickname(template, s, ivs, level,
-        calc.rank(s, ivs, League.GREAT, level)?.position, calc.rank(s, ivs, League.ULTRA, level)?.position)
+    fun nickname(s: Species, ivs: Ivs, level: Double, shadow: Boolean, model: String = template) = Advisor.nickname(model, s, ivs,
+        level, League.values().map { calc.peak(s, ivs, it, level, shadow)?.second?.position }, shadow)
 
     fun copy(text: String) = context.getSystemService(ClipboardManager::class.java)
         .setPrimaryClip(ClipData.newPlainText("IV de bolso", text))

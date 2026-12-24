@@ -14,6 +14,7 @@
         <activity android:name=".HistoryActivity" android:exported="false"/>
         <activity android:name=".DexActivity" android:exported="false"/>
         <activity android:name=".RaidActivity" android:exported="false"/>
+        <activity android:name=".TypeActivity" android:exported="false"/>
         <activity android:name=".TeamActivity" android:exported="false"/>
         <service android:name=".ScanService" android:exported="false" android:foregroundServiceType="mediaProjection"/>
     </application>

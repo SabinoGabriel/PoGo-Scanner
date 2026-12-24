@@ -15,17 +15,22 @@ Para atualizar, instale o APK novo por cima do antigo. Não desinstale, ou a col
 ## O que o app faz
 
 - **Identificação:** o nome lido é comparado com a lista do PvPoke. Entre formas com o mesmo nome (Kanto e Alola), vale a que tem exatamente o PC, o PS e os IVs lidos em algum nível. Se mais de uma servir, o cartão mostra botões. Números que não servem para nenhuma não são salvos.
+- **PvP no cartão:** posição dos IVs na evolução final (GL, UL e LM), até o nível 50. Toque em **Mais** para ver cada estágio, com nível e PC.
 - **Copiar nome:** gera o apelido pelo modelo escolhido e copia. Você cola no jogo.
-- **Minha coleção:** filtros, análise completa (PvP, fortalecer, evoluir, purificar), correção, CSV e busca do jogo para os candidatos a transferir.
+- **Minha coleção:** filtros, destaques, análise completa (PvP, fortalecer, evoluir, purificar), correção e CSV.
+- **Ler golpes:** no cartão, toque em **Mais** e **Ler golpes**. Feche a avaliação e role a tela do Pokémon até os golpes. Também dá para informar à mão em **Minha coleção**.
+- **Fortaleceu ou evoluiu:** ao ler de novo, o cartão oferece **Comparar** com o registro antigo antes de atualizar.
+- **Reides e Atacantes por tipo:** sua equipe como está, com os melhores golpes ou evoluída no nível 40.
+- **Exportar:** `colecao.csv`, `pvp.csv` e `reides.csv`. A coluna `pokemon_id` é a mesma nos três e não muda ao fortalecer, evoluir ou restaurar o backup. CSVs antigos continuam aceitos.
 - **Pokédex, Reides e Montar time PvP:** funcionam sem a captura.
 
 ## Limites
 
-- Sombrosos: marque no botão **Sombroso** do cartão. O app não reconhece brilhantes, trajes, golpes nem o clima.
-- Dois Pokémon com nome, PC, PS e IVs idênticos contam como um só.
-- Depois de fortalecer ou evoluir, a nova leitura vira outro registro. Exclua o antigo.
+- Sombrosos: marque no botão **Sombroso** do cartão. O app não reconhece brilhantes, sortudos, trajes nem o clima.
+- Se nome, PC, PS e IVs já estiverem salvos, o cartão fica laranja. Toque em **É outro** se for um exemplar diferente.
+- **Comparar** aparece quando os IVs são iguais e o PC subiu. Dois irmãos com os mesmos IVs também causam a pergunta: confira antes de tocar.
 - Reides são uma estimativa, sem esquivas. Golpes recentes podem não ter dados.
-- Lendários, míticos e Ultracriaturas nunca são sugeridos para transferência. Mesmo assim, confira um por um: a transferência não tem volta.
+- O app não sugere transferências nesta versão. Estar fora dos destaques não significa que o Pokémon pode ser descartado.
 
 ## Privacidade
 

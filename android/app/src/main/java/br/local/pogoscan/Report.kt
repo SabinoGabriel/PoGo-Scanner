@@ -15,35 +15,62 @@ class Report(private val calc: Calc, private val advisor: Advisor) {
     }
 
     private fun move(id: String) = dex.moves[id]?.name ?: id
+    fun moves(m: Moves?) = m?.let { "${move(it.fast)} + ${it.charged.joinToString(" / ") { c -> move(c) }}" } ?: "não lidos"
+    fun score(s: Species, league: League, shadow: Boolean) = "${num(s.score(league, shadow))}/100" +
+        if (s.borrowedScore(league, shadow)) " (estimada: nota da versão normal)" else ""
+    /** Old and new numbers side by side, for the user to confirm it is the same Pokemon. */
+    fun growth(old: Scan, new: Scan): String {
+        fun line(what: String, a: String, b: String) = "$what: " + if (a == b) "$a (igual)" else "$a → $b"
+        val date = java.text.SimpleDateFormat("dd/MM HH:mm", Locale("pt", "BR"))
+        val kept = old.updatedWith(new).moves
+        return listOf("É o mesmo Pokémon?", line("Espécie", title(old), title(new)), line("PC", "${old.cp}", "${new.cp}"),
+            line("PS", "${old.hp}", "${new.hp}"), line("Nível", num(old.level), num(new.level)), line("IV", "${old.ivs}", "${new.ivs}"),
+            line("Nome na tela", old.nameRead, new.nameRead),
+            "Golpes: ${moves(old.moves)}" + if (old.moves != null && kept == null) " (serão apagados: evoluir muda os golpes)" else "",
+            "Lido em: ${date.format(java.util.Date(old.time))}").joinToString("\n")
+    }
+    fun title(e: Scan) = (dex.byId[e.species]?.label ?: "? ${e.nameRead}") + if (e.shadow) " · sombroso" else ""
 
-    fun card(raw: Raw, found: Identified, shadow: Boolean): String {
+    /** [compact] keeps the card small enough to stay above the texts that are read. */
+    fun card(raw: Raw, found: Identified, shadow: Boolean, compact: Boolean): String {
         val title = (found.species?.label ?: raw.name ?: "Nome não lido") + if (shadow) " · sombroso" else ""
         val out = StringBuilder(title)
-        out.append("\nPC ${raw.cp ?: "—"}   PS ${raw.hp ?: "—"}   IV ${raw.ivs ?: "—"}")
-        raw.ivs?.let { out.append("  (${it.percent}%)") }
+        out.append("\nPC ${raw.cp ?: "—"}  PS ${raw.hp ?: "—"}  IV ${raw.ivs ?: "—"}")
+        raw.ivs?.let { out.append(" (${it.percent}%)") }
         val s = found.species ?: return out.append("\n${found.problem}").toString()
         val level = found.levels.first()
         out.append("\nNível ${found.levels.joinToString(" ou ") { num(it) }}")
-        for (league in listOf(League.GREAT, League.ULTRA)) calc.rank(s, raw.ivs!!, league, level)
-            ?.let { out.append("   ${league.short} nº ${it.position}") }
-        advisor.bestPvp(s, raw.ivs!!, level)?.takeIf { it.first != s && it.third.position <= 100 }
-            ?.let { out.append("\nEvoluindo: ${it.first.label} ${it.second.short} nº ${it.third.position}") }
-        val advice = advisor.advise(s, raw.ivs, level, shadow)
-        return out.append("\n${advice.verdict.title}: ${advice.reason}").toString()
+        val finals = dex.finals(s)
+        out.append("\n" + if (finals.size > 1) "Evoluído: " else if (finals.single() != s) "${finals.single().label}: " else "PvP: ")
+        out.append(League.values().joinToString(" · ") { league ->
+            val top = calc.peak(s, raw.ivs!!, league, level, shadow)
+            if (top == null) "${league.short} acima de ${league.cap}"
+            else "${league.short} ${top.second.position}º" + if (finals.size > 1) " (${top.first.name})" else ""
+        })
+        if (compact) return out.toString()
+        for (h in advisor.highlights(s, raw.ivs!!, level, shadow)) out.append("\n★ $h")
+        if (finals.size > 1) out.append("\nMelhor só pelo IV: " + listOf(League.GREAT, League.ULTRA).mapNotNull { l ->
+            calc.bestIvPeak(s, raw.ivs, l, level)?.let { "${l.short} ${it.second.position}º (${it.first.name})" } }.joinToString(" · "))
+        // Long families, such as Eevee's, are only listed in the full analysis.
+        if (dex.line(s).size <= 4) for (t in dex.line(s)) for (league in listOf(League.GREAT, League.ULTRA))
+            calc.rank(t, raw.ivs, league, level)?.let {
+                out.append("\n${t.label} ${league.short} ${it.position}º: nv ${num(it.level)}, PC ${it.cp}")
+            }
+        return out.toString()
     }
 
-    fun detail(e: Scan, advice: Advice?): String {
+    fun detail(e: Scan): String {
         val s = dex.byId[e.species] ?: return "Espécie não definida. Texto lido: ${e.nameRead}"
-        val out = StringBuilder("PC ${e.cp} · PS ${e.hp} · IV ${e.ivs} (${e.ivs.percent}%) · nível ${num(e.level)}\n")
-        advice?.let { out.append("${it.verdict.title}: ${it.reason}\n") }
+        val out = StringBuilder("PC ${e.cp} · PS ${e.hp} · IV ${e.ivs} (${e.ivs.percent}%) · nível ${num(e.level)}\nGolpes: ${moves(e.moves)}\n")
+        for (h in advisor.highlights(s, e.ivs, e.level, e.shadow)) out.append("★ $h\n")
         out.append("\nPVP\n")
         for (t in dex.line(s)) for (league in League.values()) {
             val r = calc.rank(t, e.ivs, league, e.level)
-            val score = t.scores[league.ordinal]
+            val score = t.score(league, e.shadow)
             if (r != null) {
                 val c = calc.cost(e.level, r.level, e.shadow)
                 out.append("${t.label} · ${league.title}: nº ${r.position} (${num(r.percent)}%), PC ${r.cp} no nível ${num(r.level)}")
-                if (score > 0) out.append(", espécie ${num(score)}/100")
+                if (score > 0) out.append(", espécie ${score(t, league, e.shadow)}")
                 out.append("\n   custo: ${c.dust} poeira, ${c.candy} doces, ${c.xl} doces GG\n")
             }
         }
@@ -96,20 +123,85 @@ class Report(private val calc: Calc, private val advisor: Advisor) {
 
     private fun star(s: Species, m: Move) = if (m.id in s.elite) " *" else ""
 
-    fun raid(results: List<RaidResult>, boss: Boss, weather: Weather, friendship: Double): String {
-        if (results.isEmpty()) return "Nenhum atacante com dados suficientes."
-        val out = StringBuilder()
-        val team = results.take(6)
-        val dps = team.sumOf { it.dps } / team.size
-        val players = kotlin.math.ceil(boss.tier.hp / (dps * boss.tier.seconds * .85)).toInt()
-        out.append("Com os 6 primeiros: cerca de $players treinador(es). Estimativa, sem contar esquivas.\n\n")
-        results.forEachIndexed { i, r ->
-            val a = r.attacker
-            out.append("${i + 1}. ${a.species.label}${if (a.shadow) " sombroso" else ""} · nv ${num(a.level)} · IV ${a.ivs}\n")
-            out.append("   ${r.fast.name} + ${r.charged.name}\n   DPS ${num(r.dps)} · dano total ${r.tdo.toInt()}\n")
-            val steps = calc.breakpoints(r, boss, weather, friendship).drop(1)
-            if (steps.isNotEmpty()) out.append("   ganha dano: " + steps.take(3).joinToString(", ") { "nv ${num(it.first)} (${it.second})" } + "\n")
+    private fun attacker(i: Int, r: RaidResult, mode: RaidMode): String {
+        val a = r.attacker
+        val out = StringBuilder("${i + 1}. ${a.species.label}${if (a.shadow) " sombroso" else ""} · nv ${num(a.level)} · IV ${a.ivs}\n")
+        out.append("   ${r.fast.name} + ${r.charged.name}\n   DPS ${num(r.dps)} · dano total ${r.tdo.toInt()}\n")
+        val e = a.scan ?: return out.toString()
+        if (mode == RaidMode.CURRENT && e.moves == null) out.append("   ⚠ estimado: supõe os melhores golpes\n")
+        if (mode == RaidMode.OPTIMIZED && e.moves != null) {
+            val change = listOf(r.fast, r.charged).filter { it.id != e.moves.fast && it.id !in e.moves.charged }
+            if (change.isEmpty()) out.append("   ✓ já tem os golpes\n")
+            for (m in change) out.append("   falta ${m.name}: ${if (m.id in a.species.elite) "MT de elite ou evento" else "MT comum"}\n")
         }
+        if (mode == RaidMode.POTENTIAL) {
+            val c = calc.cost(e.level, a.level, e.shadow)
+            out.append("   hoje: ${title(e)} PC ${e.cp}\n   custo: ${c.dust} poeira, ${c.candy} doces, ${c.xl} GG, sem contar a evolução\n")
+        }
+        return out.toString()
+    }
+
+    private fun list(results: List<RaidResult>, mode: RaidMode, extra: (RaidResult) -> String = { "" }): String {
+        val out = StringBuilder()
+        results.forEachIndexed { i, r ->
+            val real = r.attacker.moves != null
+            if (mode == RaidMode.CURRENT && (i == 0 || real != (results[i - 1].attacker.moves != null)))
+                out.append(if (real) "✅ GOLPES CONFIRMADOS\n" else "${if (i > 0) "\n" else ""}⚠ ESTIMADOS, golpes não lidos\n")
+            out.append(attacker(i, r, mode)).append(extra(r))
+        }
+        return out.toString()
+    }
+    private fun empty(mode: RaidMode) = if (mode == RaidMode.CONFIRMED)
+        "Nenhum Pokémon com golpes confirmados serve aqui. Use Ler golpes no cartão ou escolha a opção com golpes estimados."
+        else "Nenhum atacante com dados suficientes."
+
+    fun raid(results: List<RaidResult>, boss: Boss, weather: Weather, friendship: Double, mode: RaidMode): String {
+        if (results.isEmpty()) return empty(mode)
+        val team = results.take(6)
+        val seconds = boss.tier.hp / (team.sumOf { it.dps } / team.size * .85)
+        val out = StringBuilder("Os 6 primeiros, sozinhos: ${seconds.toInt()} s de ${boss.tier.seconds} s disponíveis, " +
+            "cerca de ${kotlin.math.ceil(seconds / boss.tier.seconds).toInt()} treinador(es). Estimativa, sem contar esquivas.\n")
+        val guessed = if (mode == RaidMode.CURRENT) team.count { it.attacker.moves == null } else 0
+        if (guessed > 0) out.append("⚠ $guessed destes 6 estão com golpes estimados.\n")
+        out.append("\n").append(list(results, mode) { r ->
+            val steps = calc.breakpoints(r, boss, weather, friendship).drop(1)
+            if (steps.isEmpty()) "" else "   ganha dano: " + steps.take(3).joinToString(", ") { "nv ${num(it.first)} (${it.second})" } + "\n"
+        })
         return out.toString().trim()
+    }
+
+    fun byType(results: List<RaidResult>, mode: RaidMode) = if (results.isEmpty()) empty(mode) else
+        list(results, mode).trim() + "\n\nComparação contra um alvo neutro. Contra um chefe, use Reides."
+
+    /** Pokemon of the same family side by side, best IVs first. */
+    fun compare(scan: Scan, all: List<Scan>): String {
+        val family = dex.byId[scan.species]?.family ?: return "Defina a espécie primeiro."
+        return all.filter { dex.byId[it.species]?.family == family }.sortedByDescending { it.ivs.total }.joinToString("\n\n") { e ->
+            val s = dex.byId.getValue(e.species)
+            val places = League.values().joinToString(" · ") { l ->
+                calc.peak(s, e.ivs, l, e.level, e.shadow)?.let { "${l.short} ${it.second.position}º" } ?: "${l.short} —" }
+            "${if (e.id == scan.id) "▶ " else ""}${title(e)}\nPC ${e.cp} · nv ${num(e.level)} · IV ${e.ivs} (${e.ivs.percent}%)\nEvoluído: $places\nGolpes: ${moves(e.moves)}"
+        }
+    }
+
+    private fun csv(header: String, rows: List<List<Any>>) =
+        rows.joinToString("\r\n", "\uFEFF$header\r\n", "\r\n") { r -> r.joinToString(";") { if (it is Double) num(it) else Csv.quote("$it") } }
+
+    fun pvpCsv(all: List<Scan>) = csv("pokemon_id;pokemon;pc_atual;iv;nivel_atual;forma_final;liga;posicao_iv;percentual;nota_especie;nota_estimada;nivel_ideal;pc_ideal;poeira;doces;doces_gg",
+        all.flatMap { e -> dex.byId[e.species]?.let { dex.line(it) }.orEmpty().flatMap { t -> League.values().mapNotNull { l ->
+            calc.rank(t, e.ivs, l, e.level)?.let { r ->
+                val c = calc.cost(e.level, r.level, e.shadow)
+                listOf(e.uid, title(e), e.cp, "${e.ivs}", e.level, t.label, l.title, r.position, r.percent, t.score(l, e.shadow), if (t.borrowedScore(l, e.shadow)) "sim" else "nao", r.level, r.cp, c.dust, c.candy, c.xl)
+            } } } })
+
+    /** [limit] per type; the position counts confirmed and estimated moves together. */
+    fun raidCsv(all: List<Scan>, limit: Int = 20): String {
+        val attackers = calc.attackers(all, RaidMode.CURRENT)
+        return csv("pokemon_id;tipo;posicao;pokemon;pc;iv;nivel;agil;carregado;golpes_confirmados;dps;dano_total", dex.typeNames.flatMap { t ->
+            calc.byType(attackers, t).take(limit).mapIndexed { i, r ->
+                val e = r.attacker.scan!!
+                listOf(e.uid, TYPES[t] ?: t, i + 1, title(e), e.cp, "${e.ivs}", e.level, r.fast.name, r.charged.name, if (e.moves != null) "sim" else "nao", r.dps, r.tdo.toInt())
+            }
+        })
     }
 }
