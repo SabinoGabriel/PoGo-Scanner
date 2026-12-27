@@ -29,6 +29,9 @@ class MainActivity : Activity() {
         fun text(s: String) = page.addView(label(s, 15, "#103D38").apply { setPadding(0, dp(4), 0, dp(14)) })
         fun open(type: Class<*>) = startActivity(Intent(this, type))
 
+        val version = packageManager.getPackageInfo(packageName, 0).versionName
+        text("Versão $version")
+
         permission = page.button("1   Permitir sobreposição") {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         }
