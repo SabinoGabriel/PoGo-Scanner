@@ -17,6 +17,15 @@ class MainActivity : Activity() {
     private lateinit var permission: Button
     private lateinit var start: Button
     private lateinit var history: Button
+    private lateinit var updatesButton: Button
+    private val updateLabel: () -> Unit = {
+        val release = app.updates.release
+        updatesButton.text = when {
+            release != null -> "Nova versão ${release.name} disponível"
+            app.updates.busy -> "Verificando atualizações…"
+            else -> "Catálogo e atualizações"
+        }
+    }
     private val app by lazy { App.get(this) }
 
     override fun onCreate(saved: Bundle?) {
@@ -31,6 +40,7 @@ class MainActivity : Activity() {
 
         val version = packageManager.getPackageInfo(packageName, 0).versionName
         text("Versão $version")
+        updatesButton = page.button("Catálogo e atualizações") { open(UpdatesActivity::class.java) }
 
         permission = page.button("1   Permitir sobreposição") {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
@@ -58,8 +68,19 @@ class MainActivity : Activity() {
         page.button("Montar time PvP") { open(TeamActivity::class.java) }
         page.button("Nomes para copiar") { editNames(app) }
         page.button("Regras de destaque") { editRules() }
-        text("Privacidade: o app não tem acesso à internet e não guarda imagens. Só os dados lidos ficam salvos, neste celular. " +
+        text("A leitura funciona offline. A internet é usada para consultar atualizações no GitHub. A coleção fica neste celular e o app não guarda imagens. " +
             "Se o Android oferecer a opção, compartilhe apenas o jogo.")
+    }
+
+    override fun onStart() {
+        super.onStart()
+        app.updates.listen(updateLabel)
+        if (app.updates.automatic) app.updates.schedule(true)
+    }
+
+    override fun onStop() {
+        app.updates.remove(updateLabel)
+        super.onStop()
     }
 
     override fun onResume() {

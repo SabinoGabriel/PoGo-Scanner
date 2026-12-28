@@ -9,6 +9,14 @@ Para instalar o aplicativo, use o [guia de uso](README.md). Para trabalhar no le
 
 Remova dados pessoais de qualquer imagem ou registro. Não publique códigos de treinador, localização, notificações, backups da coleção, links de sessão do scanner web nem chaves de assinatura.
 
+## Operar as atualizações
+
+O fluxo [catalogo.yml](.github/workflows/catalogo.yml) roda na main diariamente às 08h23 UTC, por disparo manual e quando o gerador ou o fluxo muda. O repositório precisa ser público, com Actions habilitado e permissão de escrita para o job de publicação na ramificação `catalogo`. Nenhuma chave Android é necessária. Uma falha de coleta ou de teste interrompe o fluxo antes da publicação. Consulte o histórico de Actions para verificar a última coleta.
+
+O gerador usa cache novo no CI. A suíte Android lê as tabelas recém-geradas. O empacotador publica `indice.txt` (esquema, horário Unix, SHA-256) e `catalogo.dat` (quatro TSV em UTF-8 separados por form feed) em um único commit quando o conteúdo muda. O cliente aceita apenas HTTPS nos caminhos públicos fixos e verifica o hash, o esquema, os limites e as referências antes da gravação atômica. O hash detecta corrupção. A confiança na origem depende do HTTPS e do controle do repositório.
+
+Para anunciar um APK após a aprovação, inclua no **segundo commit**, junto com o README, a atualização de [android/versao.txt](android/versao.txt). Use uma linha com `versionCode versionName SHA_COMPLETO_DO_COMMIT_COM_APK`. Aponte para o commit que já contém o APK assinado. O cliente só oferece versões de código maior. Não anuncie builds locais.
+
 ## Compilar para Android
 
 O projeto está em `android/` e contém os dados necessários para compilar sem executar o gerador de catálogo. A primeira compilação precisa de internet para resolver as dependências.

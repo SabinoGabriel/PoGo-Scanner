@@ -1,0 +1,74 @@
+name: Atualizar catálogo do IV de Bolso
+on:
+  schedule:
+    - cron: '23 8 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/catalogo.yml'
+      - 'android/ferramentas/*.py'
+      - 'android/app/src/main/assets/*.tsv'
+
+concurrency:
+  group: catalogo
+  cancel-in-progress: false
+permissions:
+  contents: read
+
+jobs:
+  validar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Gerar tabelas com downloads novos
+        run: python3 android/ferramentas/gerar_dados.py "$RUNNER_TEMP/fontes"
+      - name: Validar catálogo e executar testes do aplicativo
+        run: gradle -p android :app:testDebugUnitTest --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tabelas
+          path: android/app/src/main/assets/*.tsv
+          if-no-files-found: error
+          retention-days: 1
+
+  publicar:
+    needs: validar
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tabelas
+          path: ${{ runner.temp }}/tabelas
+      - name: Publicar somente alterações na ramificação catalogo
+        run: |
+          set -eu
+          cp android/ferramentas/empacotar_catalogo.py "$RUNNER_TEMP/pack.py"
+          if [ -n "$(git ls-remote --heads origin refs/heads/catalogo)" ]; then
+            git fetch --depth=1 origin refs/heads/catalogo
+            git switch -c catalogo FETCH_HEAD
+          else
+            git switch --orphan catalogo
+          fi
+          python3 "$RUNNER_TEMP/pack.py" "$RUNNER_TEMP/tabelas" .
+          git add -- indice.txt catalogo.dat
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Atualiza catálogo validado do IV de Bolso'
+          git push origin HEAD:refs/heads/catalogo

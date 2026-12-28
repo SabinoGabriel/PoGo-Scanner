@@ -6,9 +6,18 @@
 
 A sobreposição coloca o botão **IV** e o cartão acima do jogo. A captura permite ler a tela durante a sessão. A notificação de serviço indica quando a captura está ativa. O Android solicita autorização a cada sessão.
 
-O reconhecimento de texto usa o modelo local do ML Kit. O aplicativo mantém quadros temporários em memória e grava os registros da coleção no aparelho. Não salva capturas em disco nem tem permissão de internet. Se você compartilhar a tela inteira, outros aplicativos podem aparecer na captura. Prefira compartilhar só o jogo quando essa opção estiver disponível.
+O reconhecimento de texto usa o modelo local do ML Kit. O aplicativo mantém quadros temporários em memória e grava os registros da coleção no aparelho. Não salva capturas em disco. A partir da 0.4.7, o app solicita acesso à internet para consultar atualizações. O atualizador não envia imagens, nomes, leituras nem a coleção. O GitHub recebe os dados normais de uma conexão, como o endereço IP. Prefira compartilhar só o jogo quando essa opção estiver disponível.
 
 Arraste **IV** para reposicionar. Para encerrar, mantenha o botão recolhido pressionado e solte ou use **Encerrar captura** na tela inicial.
+
+<a id="atualizacoes"></a>
+## Catálogo e atualizações
+
+Na versão 0.4.7 ou superior, abra **Catálogo e atualizações** na tela inicial. Toque em **Verificar atualizações** para consultar os dados e a versão do app. A opção **Verificar diariamente** começa desligada. Ao ativá-la, o Android agenda consultas inclusive após reiniciar o celular. Conectividade e economia de bateria podem atrasar a execução. A consulta pode usar dados móveis.
+
+O app compara o SHA-256 do catálogo e só baixa o pacote se houver mudanças. Depois de validar as quatro tabelas, ele recalcula as recomendações ao reabrir os times, sem precisar reler os Pokémon. Se o download falhar, continue usando os dados anteriores e tente novamente mais tarde. A data de verificação indica a consulta ao GitHub, não a data de cada fonte.
+
+Se houver outro APK, o botão **Baixar versão** abre o navegador. Se as notificações estiverem permitidas, o app também avisa quando detectar uma versão nova. Exporte a coleção antes de instalar por cima. O catálogo nunca instala um APK automaticamente.
 
 ## Catalogar e conferir
 

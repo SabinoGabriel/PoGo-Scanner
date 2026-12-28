@@ -6,7 +6,7 @@
 - Nunca apague nem recrie a coleção. Mudança no banco exige migração testada a partir das versões 1, 2 e 3, sem alterar o campo uid.
 - Arquivos colecao.csv antigos precisam continuar sendo importados.
 - O app só olha a tela. Não pode tocar, deslizar nem digitar no jogo.
-- Não adicione permissão de internet.
+- A internet é exclusiva das atualizações públicas do GitHub. Não envie leituras, imagens, localização ou dados da coleção. Preserve o uso offline.
 - Nunca grave o local de captura, em texto ou em imagem.
 - Nunca salve um registro em que PC, PS e IV não fecham com a espécie.
 - Correção do usuário vale só para aquele registro.

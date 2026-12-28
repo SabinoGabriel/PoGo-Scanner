@@ -6,9 +6,9 @@ import android.content.Context
 
 /** Data loaded once and shared by the screens and the capture service. */
 class App private constructor(private val context: Context) {
-    private fun lines(name: String) = context.assets.open(name).bufferedReader().readLines().asSequence()
-    val dex = Dex(lines("pokemon.tsv"), lines("moves.tsv"), lines("levels.tsv"), lines("types.tsv"))
-    val calc = Calc(dex)
+    val updates = Updates(context)
+    val calc get() = updates.calc
+    val dex get() = calc.dex
     val store = Store.get(context)
     private val prefs = context.getSharedPreferences("opcoes", Context.MODE_PRIVATE)
 
@@ -31,7 +31,7 @@ class App private constructor(private val context: Context) {
     init { calc.minScore = minScore }
 
     val advisor get() = Advisor(calc, minPercent, maxRank)
-    val report get() = Report(calc, advisor)
+    val report get() = calc.let { Report(it, Advisor(it, minPercent, maxRank)) }
 
     var pvpTemplate: String
         get() = prefs.getString("modelo_pvp", null) ?: PvpNames.DEFAULT
