@@ -84,12 +84,8 @@ class Report(private val calc: Calc, private val advisor: Advisor) {
             val c = calc.cost(e.level, l, e.shadow)
             out.append("Nível ${num(l)}: PC ${dex.cp(s, e.ivs, dex.row(l).cpm)}, ${c.dust} poeira, ${c.candy} doces, ${c.xl} GG\n")
         }
-        if (s.evolutions.isNotEmpty()) out.append("\nEVOLUIR AGORA\n")
-        for (ev in s.evolutions) dex.byId[ev.id]?.let { t ->
-            val cpm = dex.row(e.level).cpm
-            val candy = if (ev.candy > 0) "${ev.candy} doces" else "doces: sem dado"
-            out.append("${t.label}: PC ${dex.cp(t, e.ivs, cpm)}, PS ${dex.hp(t, e.ivs, cpm)} ($candy)\n")
-        }
+        val guide = EvolutionGuide.describe(dex, s, e.ivs, e.shadow, e.level)
+        if (guide.isNotEmpty()) out.append("\nCOMO EVOLUIR\n$guide\n")
         if (e.shadow) {
             val pure = Ivs(minOf(15, e.ivs.atk + 2), minOf(15, e.ivs.def + 2), minOf(15, e.ivs.sta + 2))
             val level = maxOf(25.0, e.level)
@@ -108,8 +104,8 @@ class Report(private val calc: Calc, private val advisor: Advisor) {
         fun kinds(test: (Double) -> Boolean) = dex.typeNames.map { it to dex.effectiveness(it, s.types) }.filter { test(it.second) }
             .sortedByDescending { it.second }.joinToString(", ") { "${TYPES[it.first]} ×${String.format(Locale("pt", "BR"), "%.2f", it.second)}" }
         out.append("\nFRACO CONTRA\n${kinds { it > 1.01 }.ifEmpty { "nada" }}\n\nRESISTE A\n${kinds { it < .99 }.ifEmpty { "nada" }}\n")
-        if (s.evolutions.isNotEmpty()) out.append("\nEVOLUI PARA\n" + s.evolutions.mapNotNull { e -> dex.byId[e.id]?.let {
-            "${it.label}" + if (e.candy > 0) " (${e.candy} doces)" else "" } }.joinToString("\n") + "\n")
+        val guide = EvolutionGuide.describe(dex, s)
+        if (guide.isNotEmpty()) out.append("\nCOMO EVOLUIR\n$guide\n")
         out.append("\nGOLPES ÁGEIS (PvP, por turno)\n")
         s.fast.mapNotNull { dex.moves[it] }.forEach { m ->
             out.append("${m.name} · ${TYPES[m.type]}: ${num(m.power / m.turns)} dano, ${num(m.gain.toDouble() / m.turns)} energia${star(s, m)}\n")

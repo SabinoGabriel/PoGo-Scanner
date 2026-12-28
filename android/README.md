@@ -27,6 +27,14 @@ Se houver outro APK, o botão **Baixar versão** abre o navegador. Se as notific
 4. Após fortalecer ou evoluir, procure **Comparar com…**. Confira os dois registros antes de usar **É o mesmo: atualizar**. Isso mantém o identificador anterior. Se forem diferentes, mantenha os dois.
 5. Confira **Sombroso** em **Mais**. A leitura pode detectar o texto de purificação, mas não reconhece todos os ícones, trajes, brilhantes ou sortudos.
 
+### Como evoluir
+
+Na **Pokédex**, escolha a espécie e a forma para consultar os caminhos de evolução. Em **Minha coleção**, toque em um exemplar e escolha **Como evoluir** para ver também PC e PS estimados no nível e com os IVs atuais. A mesma seção aparece na análise completa.
+
+O guia mostra as condições especiais conhecidas, como itens, horário, clima, gênero e tarefas com o companheiro. Para Tyrogue, mostra apenas os caminhos compatíveis com os IVs lidos. O app não acompanha o progresso das tarefas nem sabe se o exemplar já foi trocado. Confira a silhueta e o custo no jogo antes de gastar doces, especialmente durante eventos.
+
+O desconto por troca só vale para determinadas evoluções. Uma troca muda o dono e recalcula os IVs. Não use as estimativas anteriores para decidir se vale a pena trocar um exemplar valioso. Os custos em doces vêm do catálogo. As regras especiais acompanham a versão do aplicativo.
+
 ### Registrar os golpes
 
 Com o exemplar identificado e salvo, abra **Mais → Ler golpes**. Feche a avaliação e role até os ataques do mesmo Pokémon. Confirme o exemplar se o PC não estiver visível e indique se existe um segundo golpe carregado quando solicitado. Para corrigir, use **Minha coleção → exemplar → Informar golpes**.

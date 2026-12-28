@@ -73,6 +73,10 @@ class HistoryActivity : Activity() {
     private fun open(s: Scan) {
         val actions = mutableListOf<Pair<String, () -> Unit>>()
         actions += "Ver análise completa" to { message(title(s), app.report.detail(s)) }
+        app.dex.byId[s.species]?.let { species ->
+            val guide = EvolutionGuide.describe(app.dex, species, s.ivs, s.shadow, s.level)
+            if (guide.isNotEmpty()) actions += "Como evoluir" to { message("Como evoluir · ${species.label}", guide) }
+        }
         fun chooseName(sp: Species) {
             val choices = app.nameChoices(sp, s.ivs, s.level, s.shadow)
             fun copy(choice: NameChoice) { app.copy(choice.nickname); toast("Copiado: ${choice.nickname}") }
