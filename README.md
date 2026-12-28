@@ -1,10 +1,10 @@
 # IV de Bolso · PoGo Scanner
 
-Leia a avaliação de um Pokémon no Android, compare suas evoluções para PvP e monte equipes de reide com os exemplares da sua coleção. O app processa a tela no celular, sem pedir login, acessar a internet ou controlar o jogo.
+Leia a avaliação de um Pokémon no Android, compare suas evoluções para PvP e monte equipes de reide com os exemplares da sua coleção. A leitura funciona offline, sem login. O app não controla o jogo.
 
-**[Baixar o APK 0.4.6 para Android](https://github.com/SabinoGabriel/PoGo-Scanner/raw/f08c9159bd5b8ca1beed9795142430091f916a21/android/IV-de-bolso.apk)** · [Guia do aplicativo](android/README.md) · [Scanner para Windows](scanner/README.md) · [Compilar e contribuir](CONTRIBUTING.md)
+**[Baixar o APK 0.4.7 para Android](https://github.com/SabinoGabriel/PoGo-Scanner/raw/1bfd12088e53eaeebbc70c1622a535f0b8453a61/android/IV-de-bolso.apk)** · [Guia do aplicativo](android/README.md) · [Scanner para Windows](scanner/README.md) · [Compilar e contribuir](CONTRIBUTING.md)
 
-A versão de teste ocupa cerca de 21,5 MiB para baixar e exige **Android 11 ou superior e processador ARM64**. Você pode usar o aplicativo sem computador. Quem prefere analisar capturas ou gravações no Windows pode usar o scanner Python separadamente.
+A versão de teste ocupa cerca de 22,0 MiB para baixar e exige **Android 11 ou superior e processador ARM64**. Você pode usar o aplicativo sem computador. Quem prefere analisar capturas ou gravações no Windows pode usar o scanner Python separadamente.
 
 > **Já usa o aplicativo?** Antes de atualizar, abra **Minha coleção → Exportar, importar e busca → Exportar coleção** e guarde o `colecao.csv` fora do app. Instale a atualização sobre a versão anterior. Desinstalar apaga os dados locais.
 
@@ -30,14 +30,14 @@ Os resultados dependem da leitura da tela e dos dados incluídos no APK. Confira
 
 ## Conferir o arquivo
 
-O APK é uma compilação de teste assinada, distribuída fora da Play Store. Para verificar o download no Windows, rode `Get-FileHash .\IV-de-bolso.apk -Algorithm SHA256` na pasta do arquivo e compare o resultado com o da versão 0.4.6.
+O APK é uma compilação de teste assinada, distribuída fora da Play Store. Para verificar o download no Windows, rode `Get-FileHash .\IV-de-bolso.apk -Algorithm SHA256` na pasta do arquivo e compare o resultado com o da versão 0.4.7.
 
 ```text
-286C1294646DA47CA01CA9D5D693CCF96E9E48CB9A9A9422DF5F1B938BD0D778
+89F161DC2FAA37083335905D0CA4B8CCD0E374CBDCD1C4A4270382BD6B13D0BB
 ```
 
 ## Ajuda e fontes
 
 - [Solução de problemas no Android](android/README.md#problemas) e [instruções para relatar um erro](CONTRIBUTING.md#relatar).
-- O [gerador do catálogo](android/ferramentas/gerar_dados.py) usa [PvPoke](https://github.com/pvpoke/pvpoke) para dados e rankings, [PoGoAPI](https://pogoapi.net/) para golpes, custos e evoluções e [PokeMiners](https://github.com/PokeMiners/pogo_assets) para textos em português. Os dados são incorporados à compilação e podem ficar desatualizados.
+- O [gerador do catálogo](android/ferramentas/gerar_dados.py) usa [PvPoke](https://github.com/pvpoke/pvpoke) para dados e rankings, [PoGoAPI](https://pogoapi.net/) para golpes, custos e evoluções e [PokeMiners](https://github.com/PokeMiners/pogo_assets) para textos em português. A partir da 0.4.7, use [Catálogo e atualizações](android/README.md#atualizacoes) para consultar o GitHub sem reinstalar o app. A consulta diária é opcional. O catálogo incluído continua disponível offline.
 - Projeto independente, sem vínculo oficial com os responsáveis pelo Pokémon GO. Consulte as regras do jogo antes de usar ferramentas de terceiros.
