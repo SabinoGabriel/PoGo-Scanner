@@ -33,11 +33,12 @@ class Report(private val calc: Calc, private val advisor: Advisor) {
 
     /** [compact] keeps the card small enough to stay above the texts that are read. */
     fun card(raw: Raw, found: Identified, shadow: Boolean, compact: Boolean): String {
-        val title = (found.species?.label ?: raw.name ?: "Nome não lido") + if (shadow) " · sombroso" else ""
+        val title = (found.species?.label ?: found.likely?.label ?: raw.name ?: "Nome não lido") + if (shadow) " · sombroso" else ""
         val out = StringBuilder(title)
-        out.append("\nPC ${raw.cp ?: "—"}  PS ${raw.hp ?: "—"}  IV ${raw.ivs ?: "—"}")
+        fun number(what: String, value: Int?) = "$what ${value ?: "—"}" + if (found.filled == what) " (calculado)" else ""
+        out.append("\n${number("PC", raw.cp)}  ${number("PS", raw.hp)}  IV ${raw.ivs ?: "—"}")
         raw.ivs?.let { out.append(" (${it.percent}%)") }
-        val s = found.species ?: return out.append("\n${found.problem}").toString()
+        val s = found.species ?: return out.append("\n${found.problem?.replaceFirstChar { it.uppercase() }}").toString()
         val level = found.levels.first()
         out.append("\nNível ${found.levels.joinToString(" ou ") { num(it) }}")
         val finals = dex.finals(s)

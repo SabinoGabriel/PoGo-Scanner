@@ -37,6 +37,9 @@ class ScanService : Service() {
     private var raw:Raw? = null
     private var species:Species? = null
     private var options = emptyList<Species>()
+    private var found:Identified? = null // how this reading was understood
+    private var seen = emptyList<Appraisal.Line>() // text of the last picture, kept in memory only
+    private var shown = emptyList<Appraisal.Line>() // text behind the reading on the card
     private var shadow = false
     private var readShadow = false // what the screen itself showed
     private var saved:Scan? = null
@@ -55,8 +58,9 @@ class ScanService : Service() {
     private var lastSignature:BooleanArray? = null
     private var doneSignature:BooleanArray? = null
     private var doneAt = 0L
-    private var pendingRaw:Raw? = null
-    private var committed:Raw? = null
+    private var pendingRaw:List<Any?>? = null
+    private var equals = 0 // equal readings in a row
+    private var committed:List<Any?>? = null
     private var misses = 0
     private val swipe = SwipeWatcher()
     private val params = WindowManager.LayoutParams(-2,-2,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -194,12 +198,19 @@ class ScanService : Service() {
 
     private fun identified():Identified? {
         val r = raw ?: return null
-        val chosen = species ?: return app.dex.identify(r,app.store.aliases())
-        return Identified(chosen,app.dex.fit(chosen,r.cp!!,r.hp!!,r.ivs!!),emptyList(),null)
+        val chosen = species ?: return found
+        if (!r.complete) return found
+        return Identified(chosen,app.dex.fit(chosen,r.cp!!,r.hp!!,r.ivs!!),emptyList(),null,r,found?.filled)
     }
+    /** What makes two readings the same: a number calculated in one of them may have been read in the other. */
+    private fun outcome(f:Identified):List<Any?> =
+        listOf(f.species?.id ?: f.likely?.id ?: f.raw.clues.told ?: f.raw.name,f.raw.cp,f.raw.hp,f.raw.ivs,f.problem)
     /** Starts a new reading: identify, optionally save, and show. */
     private fun present(reading:Raw, looksShadow:Boolean, save:Boolean) {
-        raw=reading
+        val understood=app.dex.identify(reading)
+        found=understood
+        raw=understood.raw
+        shown=seen
         saved=null
         saveNote=""
         species=null
@@ -208,23 +219,22 @@ class ScanService : Service() {
         repeated=false
         older=emptyList()
         compact=save
-        val found=app.dex.identify(reading,app.store.aliases())
-        species=found.species
-        options=found.options
+        species=understood.species
+        options=understood.options
         if (save) save()
         showCard()
     }
     private fun attention() = raw?.complete != true || species == null || repeated || older.isNotEmpty()
     private fun save(another:Boolean=false) {
         val r = raw ?: return
-        if (!r.complete) { saveNote="Não salvo: leitura incompleta"; return }
+        if (!r.complete) { saveNote="Não salvo"; return }
         val found = identified() ?: return
         // Wrong numbers would pollute the collection, so they are never saved.
         if (found.species == null && options.none { app.dex.fit(it,r.cp!!,r.hp!!,r.ivs!!).isNotEmpty() }) {
-            saveNote="Não salvo: confira a leitura"
+            saveNote="Não salvo"
             return
         }
-        val scan = Scan(0,System.currentTimeMillis(),r.name!!,found.species?.id ?: "",r.cp!!,r.hp!!,r.ivs!!,found.levels.firstOrNull() ?: 1.0,shadow)
+        val scan = Scan(0,System.currentTimeMillis(),r.name ?: found.species?.name ?: "",found.species?.id ?: "",r.cp!!,r.hp!!,r.ivs!!,found.levels.firstOrNull() ?: 1.0,shadow)
         val (stored,new) = app.store.save(scan,another)
         saved=stored
         shadow=stored.shadow
@@ -235,13 +245,42 @@ class ScanService : Service() {
     }
     private fun choose(s:Species) {
         val r = raw ?: return
-        val levels = app.dex.fit(s,r.cp ?: 0,r.hp ?: 0,r.ivs ?: return)
-        if (levels.isEmpty()) { toast("Os números não combinam com ${s.label}."); return }
-        // A real species name must stay ambiguous for the next Pokemon; only nicknames are remembered.
-        if (app.dex.find(r.name!!).isEmpty()) app.store.remember(r.name,s.id)
+        val possible = app.dex.solve(s,r)
+        val full = possible.singleOrNull()
+        if (full == null) {
+            toast(if (r.missing.isNotEmpty()) "Faltou ler o ${r.missing.joinToString(" e o ")}. Leia de novo."
+                else "PC, PS e IV não fecham com ${s.label}. Leia de novo.")
+            return
+        }
+        // The choice is only for this Pokemon: it never teaches the next readings.
+        val levels = app.dex.fit(s,full.cp!!,full.hp!!,full.ivs!!)
+        found=Identified(s,levels,emptyList(),null,full,r.missing.firstOrNull())
+        raw=full
         species=s
+        if (saved == null) saveNote=""
         saved?.let { saved=it.withSpecies(s,levels.first()).also(app.store::update) }
         showCard()
+    }
+    /** The user says which number was misread. Only this makes a corrected reading valid. */
+    private fun correct(fix:Raw) {
+        val s = found?.likely ?: return
+        raw=fix
+        saveNote=""
+        choose(s)
+    }
+    private fun fixLabel(fix:Raw, r:Raw) = when {
+        fix.cp != r.cp -> "PC é ${fix.cp}"
+        fix.hp != r.hp -> "PS é ${fix.hp}"
+        else -> "IV é ${fix.ivs}"
+    }
+    private fun showTranscript() {
+        paused=true
+        val lines = Appraisal.transcript(shown)
+        render("Texto lido na tela, com a altura de cada linha")
+        val body = label(lines.ifEmpty { "Nenhum texto" },11,"#103D38").apply { background=block("#DDF3EA",10); setPadding(dp(8),dp(8),dp(8),dp(8)) }
+        val scroll = ScrollView(this).apply { addView(body); isScrollbarFadingEnabled=false }
+        buttons.addView(scroll,LinearLayout.LayoutParams(-1,wm.maximumWindowMetrics.bounds.height()*40/100))
+        row(listOf("Copiar texto" to { app.copy(lines); toast("Copiado") }, "Voltar" to { paused=false; showCard() }))
     }
     private fun showCard() {
         val r = raw ?: return
@@ -250,15 +289,16 @@ class ScanService : Service() {
         if (found.species == null) options.take(8).chunked(2).forEach { pair ->
             row(pair.map { s -> (s.form.takeIf { it.isNotEmpty() && options.all { o -> o.dex == s.dex } } ?: s.label) to { choose(s) } })
         }
+        if (found.species == null) found.fixes.takeIf { it.isNotEmpty() }?.let { list -> row(list.map { fix -> fixLabel(fix,r) to { correct(fix) } }) }
         older.take(3).forEach { old -> row(listOf("Comparar com ${app.report.title(old)} PC ${old.cp}" to { confirmGrowth(old) })) }
         val actions = mutableListOf<Pair<String,()->Unit>>()
         found.species?.let { s -> actions += "Copiar nome" to {
             chooseNickname(s, r.ivs!!, found.levels.first())
         } }
-        if (r.complete && saved == null) actions += "Salvar" to { save(); showCard() }
+        if (r.complete && saved == null && (found.species != null || options.any { app.dex.fit(it,r.cp!!,r.hp!!,r.ivs!!).isNotEmpty() })) actions += "Salvar" to { save(); showCard() }
         if (repeated) actions += "É outro" to {
             // Same numbers, different Pokemon: identify again, since the form may be another one.
-            val fresh = app.dex.identify(r,app.store.aliases())
+            val fresh = app.dex.identify(r)
             species=fresh.species
             options=fresh.options
             shadow=readShadow
@@ -273,6 +313,7 @@ class ScanService : Service() {
         }
         if (!compact && saved != null && found.species != null) actions += "Ler golpes" to { waitForMoves() }
         if (!compact && found.species != null) actions += "Mínimo de PvP" to { adjustMinimum() }
+        if (found.species == null) actions += "Ver texto lido" to { showTranscript() }
         actions += "Fechar" to { render(null) }
         actions.chunked(3).forEach(::row)
     }
@@ -444,24 +485,28 @@ class ScanService : Service() {
             val now = Appraisal.signature(pixels,h,bars)
             val steady = Appraisal.similar(now,lastSignature)
             lastSignature=now
-            val known = Appraisal.similar(now,doneSignature) && SystemClock.elapsedRealtime()-doneAt < 3000 && !swipe.swiped
+            val known = Appraisal.similar(now,doneSignature) && SystemClock.elapsedRealtime()-doneAt < (if (species == null) 1200 else 3000) && !swipe.swiped
             if (!steady) doneSignature=null // moving: maybe a swipe to a similar Pokemon
             if (!steady || known) { bitmap.recycle(); return }
             busy=true
             recognize(bitmap,bars,own=true) { reading,looksShadow ->
                 busy=false
                 if (paused || movesFor != null) return@recognize
-                // Two equal readings in a row before saving anything.
-                if (reading != null && reading == pendingRaw) {
+                // At least two equal readings in a row before saving anything.
+                val understood = reading?.let(app.dex::identify)
+                val outcome = understood?.let(::outcome)
+                equals = if (outcome != null && outcome == pendingRaw) equals+1 else 1
+                // A calculated number leaves less to check the bars against, so it takes one more equal reading.
+                if (reading != null && equals >= (if (understood?.filled != null) 3 else 2)) {
                     doneSignature=now
                     doneAt=SystemClock.elapsedRealtime()
-                    if (reading != committed || swipe.swiped) {
-                        committed=reading
+                    if (outcome != committed || swipe.swiped) {
+                        committed=outcome
                         swipe.accept(reading.ivs)
                         present(reading,looksShadow,save=true)
                     }
                 }
-                pendingRaw=reading
+                pendingRaw=outcome
             }
         }
     }
@@ -470,19 +515,21 @@ class ScanService : Service() {
         val v = overlay
         val card = if (own && expanded && v != null) Rect(params.x,params.y,params.x+v.width,params.y+v.height) else null
         val height = bitmap.height
+        val width = bitmap.width
         ocr.process(InputImage.fromBitmap(bitmap,0)).addOnSuccessListener { result ->
             if (overlay == null) return@addOnSuccessListener
             val lines=result.textBlocks.flatMap { it.lines }.mapNotNull { line ->
                 line.boundingBox?.takeIf { card == null || !isOwnText(line.text,it,card) }
-                    ?.let { Appraisal.Line(line.text,it.exactCenterY()/height) }
+                    ?.let { Appraisal.Line(line.text,it.exactCenterY()/height,it.exactCenterX()/width) }
             }
+            seen=lines
             done(Appraisal.parse(lines,bars),lines.any { Regex("purificar|purify",RegexOption.IGNORE_CASE).containsMatchIn(it.text) })
         }.addOnFailureListener { if (overlay != null) done(null,false) }
             .addOnCompleteListener { bitmap.recycle() }
     }
     /** Text of the card seen in the capture. Sharing only the game leaves the card out. */
     private fun isOwnText(line:String, box:Rect, card:Rect):Boolean {
-        val mine = Dex.normalize(text.text.toString()+" Copiar nome Salvar Sombroso Fechar Mais É outro")
+        val mine = Dex.normalize(text.text.toString()+" Copiar nome Salvar Sombroso Fechar Mais É outro Ver texto lido")
         return Rect.intersects(box,card) && Dex.normalize(line).let { it.length > 2 && it in mine }
     }
     private fun newReader(w:Int,h:Int):ImageReader {

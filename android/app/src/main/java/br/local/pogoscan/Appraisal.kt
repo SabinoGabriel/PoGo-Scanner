@@ -19,19 +19,86 @@ class SwipeWatcher {
 }
 
 object Appraisal {
-    data class Line(val text:String,val y:Float)
+    /** A line of text and where its centre is, from 0 to 1. */
+    data class Line(val text:String,val y:Float,val x:Float=.5f)
+    // Places below hold for the game alone and for the whole screen, where the status bar pushes everything down.
     data class Track(val x:Int,val end:Int,val y:Int,val value:Int?)
-    fun parse(lines:List<Line>, bars:List<Int?>):Raw {
-        val cp = lines.filter { it.y < .32 }.firstNotNullOfOrNull {
-            Regex("""(?:PC|CP)\s*(\d{2,4})\b""",RegexOption.IGNORE_CASE).find(it.text)?.groupValues?.get(1)
-        }
-        val hp = lines.firstOrNull { Regex("""\d+\s*/\s*\d+\s*(PS|HP)\b""", RegexOption.IGNORE_CASE).containsMatchIn(it.text) }
-        val health = hp?.let { Regex("""/\s*(\d+)""").find(it.text)?.groupValues?.get(1) }
-        val name = hp?.let { h -> lines.filter { h.y - it.y in .008f.. .129f && it.text.any(Char::isLetter) && it.text.length in 2..24 }
-            .maxByOrNull { it.y }?.text }
-        val iv = bars.filterNotNull().takeIf { bars.size == 3 && it.size == 3 }?.let { Ivs(it[0],it[1],it[2]) }
-        return Raw(name,cp?.toIntOrNull(),health?.toIntOrNull(),iv)
+
+    private val CP = Regex("""\b[PCR][CPG]\s*(\d{2,4})\b""",RegexOption.IGNORE_CASE)
+    // The recognizer may see the slash as a straight letter and the last S as a 5.
+    private val HP = Regex("""(?<!\d)(\d{1,3})\s*[/|Il!\\]\s*(\d{1,3})\s*([PH][S5P$])?(?![\d.,/])""",RegexOption.IGNORE_CASE)
+    private val WORD = Regex("""\p{L}{2}""")
+    private val COUNTER = Regex("""[\d\s/|Il.]+[PH]\S{0,2}""") // an HP line read badly
+    private val TOLD = Regex("""pokemon(.{2,30}?)foipego""")
+    private val CAUGHT = Regex("""(\d{2})/(\d{2})/(\d{4})""")
+    /** Names of the types as the game writes them. */
+    private val TYPES = mapOf("normal" to "normal","fogo" to "fire","agua" to "water","planta" to "grass","eletrico" to "electric",
+        "gelo" to "ice","lutador" to "fighting","venenoso" to "poison","terrestre" to "ground","voador" to "flying",
+        "psiquico" to "psychic","inseto" to "bug","pedra" to "rock","fantasma" to "ghost","dragao" to "dragon",
+        "sombrio" to "dark","aco" to "steel","fada" to "fairy")
+
+    /** Maximum HP. A line without "PS" only counts where the game shows it. */
+    private fun health(line:Line):Int? {
+        val m = HP.find(line.text) ?: return null
+        if (m.groupValues[3].isEmpty() && line.y !in .40f.. .50f) return null
+        val most = m.groupValues[2].toInt()
+        return most.takeIf { it >= 10 && m.groupValues[1].toInt() <= it }
     }
+
+    /**
+     * The game sometimes draws its numbers without "PC", "/" and "PS": "449" on top and "82  82" under the name.
+     * Then only the place says what they are, and the fit with the species and the IVs confirms it.
+     */
+    private fun bareCp(lines:List<Line>) = lines.filter { it.y in .02f.. .09f && it.x in .4f.. .6f }
+        .map { it.text.trim() }.singleOrNull { t -> t.length in 2..4 && t.all(Char::isDigit) }
+    private fun bareHp(lines:List<Line>):Line? {
+        val row = lines.filter { it.y in .44f.. .485f && it.x in .4f.. .6f }.sortedBy { it.x }
+        val text = row.joinToString(" ") { it.text.trim() }
+        val pair = Regex("""(\d{2,3})\s+(\d{2,3})""").matchEntire(text)?.destructured?.let { (a,b) -> a to b }
+            ?: text.takeIf { t -> t.length in listOf(4,6) && t.all(Char::isDigit) }?.let { it.take(it.length/2) to it.drop(it.length/2) }?.takeIf { it.first == it.second }
+            ?: return null
+        return Line("${pair.first}/${pair.second}",row[0].y).takeIf { health(it) != null }
+    }
+
+    fun parse(lines:List<Line>, bars:List<Int?>):Raw {
+        val cp = lines.filter { it.y < .32 }.firstNotNullOfOrNull { CP.find(it.text)?.groupValues?.get(1) } ?: bareCp(lines)
+        val hp = lines.firstOrNull { health(it) != null } ?: bareHp(lines)
+        // The name does not depend on the HP: without it, look where the game shows the name.
+        val place = hp?.let { it.y-.129f..it.y-.008f } ?: .36f.. .445f
+        val name = lines.filter { it.y in place && WORD.containsMatchIn(it.text) && it.text.length in 2..24 && HP.find(it.text) == null && !COUNTER.matches(it.text) }
+            .maxByOrNull { it.y }?.text?.replace(Regex("""\s*[/\\|✎]$"""),"")?.trim()
+        val iv = bars.filterNotNull().takeIf { bars.size == 3 && it.size == 3 }?.let { Ivs(it[0],it[1],it[2]) }
+
+        // "O Pokémon Snorlax foi pego em 27/12/2026 perto de ...": the place is never kept.
+        val bottom = lines.filter { it.y > .8f }.sortedBy { it.y }.map { flat(it.text) }
+        val told = TOLD.find(bottom.joinToString(""))?.groupValues?.get(1)
+        val caught = bottom.firstNotNullOfOrNull { t -> CAUGHT.find(t)?.takeIf { told != null || "perto" in t || "pegoem" in t } }
+            ?.let { "${it.groupValues[3]}-${it.groupValues[2]}-${it.groupValues[1]}" }
+
+        val typeLines = lines.filter { it.y in .535f.. .59f && it.x in .3f.. .7f }
+        val parts = typeLines.flatMap { it.text.split("/") }.map { Dex.normalize(it) }.filter { it.isNotEmpty() }
+        val types = parts.mapNotNull { TYPES[it] }.toSet()
+        // A single type is only certain when it is centred: otherwise the second one may be hidden.
+        val all = types.isNotEmpty() && types.size == parts.size &&
+            (types.size == 2 || typeLines.singleOrNull()?.let { abs(it.x-.5f) < .02f && "/" !in it.text } == true)
+        val candies = lines.filter { it.y in .655f.. .71f }.sortedByDescending { it.x }.map { it.text.trim() }.filter { WORD.containsMatchIn(it) }
+        return Raw(name,cp?.toIntOrNull(),hp?.let(::health),iv,Clues(told,caught,candies,types,all))
+    }
+
+    /** Lower case, without spaces or accents, but keeping the dates. */
+    private fun flat(text:String) = text.split("/").joinToString("/") { Dex.normalize(it) }
+
+    /** What was read, for finding out why a reading failed. The place where the Pokemon was caught is left out. */
+    fun transcript(lines:List<Line>) = lines.sortedBy { it.y }.mapNotNull { line ->
+        val t = flat(line.text)
+        val shown = when {
+            line.y <= .8f -> line.text
+            CAUGHT.containsMatchIn(t) -> CAUGHT.find(t)!!.value+" •••"
+            "pokemon" in t && "perto" !in t -> line.text
+            else -> null
+        }
+        shown?.let { "%.3f  %s".format(java.util.Locale.ROOT,line.y,it) }
+    }.joinToString("\n")
 
     /** Coarse picture of the name and HP area plus the bars, to notice a new Pokemon without OCR. */
     fun signature(pixels:IntArray, height:Int, bars:List<Int?>):BooleanArray {

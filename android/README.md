@@ -62,7 +62,7 @@ Abra **Minha coleção → Exportar, importar e busca**. Salve os arquivos fora 
 
 Use `pokemon_id` para relacionar as linhas das quatro exportações. No PvP, `percentual` compara o produto dos atributos com o melhor possível. Já `melhor_que_percentual` usa a posição no ranking e corresponde ao filtro de apelidos. Em reides, confira `golpes_confirmados` antes de comparar os atacantes.
 
-Para restaurar, selecione **Importar coleção** e escolha o `colecao.csv` original. Registros com identificador já presente mantêm os dados do celular. Confira a quantidade importada e as linhas ignoradas. Preserve uma cópia sem edições antes de abrir em planilhas. O backup não inclui preferências nem associações manuais de apelidos. O arquivo `leitura.csv` do scanner Python tem outro formato.
+Para restaurar, selecione **Importar coleção** e escolha o `colecao.csv` original. Registros com identificador já presente mantêm os dados do celular. Confira a quantidade importada e as linhas ignoradas. Preserve uma cópia sem edições antes de abrir em planilhas. O backup não inclui preferências. O arquivo `leitura.csv` do scanner Python tem outro formato.
 
 <a id="problemas"></a>
 ## Solução de problemas
@@ -70,6 +70,8 @@ Para restaurar, selecione **Importar coleção** e escolha o `colecao.csv` origi
 | Sintoma | O que conferir |
 |---|---|
 | **Iniciar captura** desativado | Abra **Permitir sobreposição**, encontre IV de bolso e volte após autorizar. |
+| Um número não foi lido | O app calcula o PC ou o PS que faltou e escreve “(calculado)”. Se houver mais de um valor possível, ele lê de novo. |
+| Leitura não reconhecida | Toque em **Ver texto lido → Copiar texto** e envie junto com o print. O local da captura não aparece nesse texto. |
 | Botão visível, mas sem leitura | Confira se compartilhou o jogo, abra a avaliação em retrato e espere as barras pararem. Teste o modo manual. |
 | Imagem preta | Encerre e reinicie a sessão. O sistema ou aplicativo de origem pode bloquear a captura. |
 | Nenhum atacante confirmado | Registre os golpes da coleção ou use o modo com estimativas para escolher quais conferir primeiro. |

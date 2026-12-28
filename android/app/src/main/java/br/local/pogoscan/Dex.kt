@@ -49,13 +49,27 @@ data class Ivs(val atk: Int, val def: Int, val sta: Int) {
     override fun toString() = "$atk/$def/$sta"
 }
 
+/**
+ * What else the screen says about the Pokemon. [told] is the species in "O Pokémon X foi pego em", [caught] the date,
+ * [candies] the texts under the candies, and [allTypes] is false when a second type may be hidden.
+ */
+data class Clues(val told: String? = null, val caught: String? = null, val candies: List<String> = emptyList(),
+                 val types: Set<String> = emptySet(), val allTypes: Boolean = false)
+
 /** What was read from the screen. Null means the field could not be read. */
-data class Raw(val name: String?, val cp: Int?, val hp: Int?, val ivs: Ivs?) {
-    val complete get() = name != null && cp != null && hp != null && ivs != null
+data class Raw(val name: String?, val cp: Int?, val hp: Int?, val ivs: Ivs?, val clues: Clues = Clues()) {
+    val complete get() = cp != null && hp != null && ivs != null
+    /** The missing numbers, as shown to the user. */
+    val missing get() = listOfNotNull("PC".takeIf { cp == null }, "PS".takeIf { hp == null }, "IV".takeIf { ivs == null })
 }
 
-/** [species] is set only when identified; [options] asks the user to choose. */
-class Identified(val species: Species?, val levels: List<Double>, val options: List<Species>, val problem: String?)
+/**
+ * [species] is set only when identified; [options] asks the user to choose. [raw] has the numbers that could be
+ * calculated, named in [filled]. [likely] is the species when only the numbers are in doubt, and [fixes] are
+ * readings close to this one that would be possible: they always need the user's confirmation.
+ */
+class Identified(val species: Species?, val levels: List<Double>, val options: List<Species>, val problem: String?,
+                 val raw: Raw, val filled: String? = null, val likely: Species? = null, val fixes: List<Raw> = emptyList())
 
 class Dex(pokemon: Sequence<String>, moveRows: Sequence<String>, levelRows: Sequence<String>, typeRows: Sequence<String>) {
     val levels = levelRows.rows().map { LevelRow(it[0].toDouble(), it[1].toDouble(), it[2].toInt(), it[3].toInt(), it[4].toInt()) }
@@ -113,38 +127,103 @@ class Dex(pokemon: Sequence<String>, moveRows: Sequence<String>, levelRows: Sequ
         return emptyList()
     }
 
-    fun identify(raw: Raw, aliases: Map<String, String> = emptyMap()): Identified {
-        val name = raw.name ?: return Identified(null, emptyList(), emptyList(), "nome não lido")
-        fun fits(list: List<Species>) = if (!raw.complete) emptyList() else
-            list.map { it to fit(it, raw.cp!!, raw.hp!!, raw.ivs!!) }.filter { it.second.isNotEmpty() }
-        fun pick(found: List<Pair<Species, List<Double>>>) = found.singleOrNull()
-            ?.let { Identified(it.first, it.second, emptyList(), null) }
-            ?: Identified(null, emptyList(), found.map { it.first }, "escolha qual é")
+    /** Every reading possible for this species, filling in one missing number. */
+    fun solve(s: Species, raw: Raw): List<Raw> {
+        val iv = raw.ivs ?: return emptyList()
+        if (raw.cp == null && raw.hp == null) return emptyList()
+        return levels.map { cp(s, iv, it.cpm) to hp(s, iv, it.cpm) }.distinct()
+            .filter { (c, h) -> (raw.cp ?: c) == c && (raw.hp ?: h) == h }.map { (c, h) -> raw.copy(cp = c, hp = h) }
+    }
 
-        byId[aliases[normalize(name)]]?.let { s -> fits(listOf(s)).firstOrNull()?.let { return pick(listOf(it)) } }
+    /** Readings with one mistake less that this species could have: another CP or HP, or one bar off by one. */
+    fun fixes(s: Species, raw: Raw): List<Raw> {
+        if (!raw.complete) return emptyList()
+        val iv = raw.ivs!!
+        fun digits(a: Int?, b: Int?) = "$a".let { x -> "$b".let { y -> if (x.length == y.length) x.indices.count { x[it] != y[it] } else 9 } }
+        val bars = listOf(-1, 1).flatMap { d -> listOf(iv.copy(atk = iv.atk + d), iv.copy(def = iv.def + d), iv.copy(sta = iv.sta + d)) }
+            .filter { listOf(it.atk, it.def, it.sta).all { v -> v in 0..15 } }.filter { fit(s, raw.cp!!, raw.hp!!, it).isNotEmpty() }
+        return (solve(s, raw.copy(cp = null)).filter { digits(it.cp, raw.cp) == 1 } +
+            solve(s, raw.copy(hp = null)).filter { digits(it.hp, raw.hp) == 1 } + bars.map { raw.copy(ivs = it) }).distinct().take(3)
+    }
+
+    /** The species written exactly, up to one letter misread. Nicknames with numbers or abbreviations never pass. */
+    private fun exact(text: String?, strict: Boolean = false): List<Species> {
+        val q = normalize(text ?: return emptyList())
+        if (q.length < 2 || q.any { it.isDigit() } && names.none { it.first == q }) return emptyList()
+        val allowed = if (!strict && q.length >= 6) 1 else 0
+        val scored = names.map { (n, s) -> distance(q, n, allowed) to s }
+        val best = scored.minOf { it.first }
+        return if (best <= allowed) scored.filter { it.first == best }.map { it.second }.distinct() else emptyList()
+    }
+
+    /** Forms with the same numbers are told apart by the types on the screen, when they are visible. */
+    private fun byType(list: List<Species>, clues: Clues): List<Species> {
+        if (list.size < 2 || clues.types.isEmpty()) return list
+        val able = list.filter { it.types.containsAll(clues.types) }
+        val same = able.filter { it.types.toSet() == clues.types }
+        return (if (clues.allTypes && same.isNotEmpty()) same else able).ifEmpty { list }
+    }
+
+    /**
+     * The game's own words come first. The appraisal always says the species, even of a Pokemon with a nickname, so it
+     * decides alone. Then comes the family of the candies, which may be half hidden behind the leader: only a whole
+     * name counts ("TINKAY", from TINKATINK, is not Inkay). The name on top decides when both could not be read.
+     */
+    fun identify(raw: Raw): Identified {
+        if (raw.ivs == null) return Identified(null, emptyList(), emptyList(), "faltou ler o IV", raw)
+        val name = raw.name ?: ""
+        val told = exact(raw.clues.told)
+        val family = raw.clues.candies.firstNotNullOfOrNull { exact(it, strict = true).firstOrNull()?.family }
+        fun related(s: Species) = family == null || s.family == family
+
+        /** The only species and numbers possible, or null. */
+        fun pick(list: List<Species>, sure: Boolean = false): Identified? {
+            val able = byType(list.filter { !it.mega && (sure || related(it)) }.map { it to solve(it, raw) }.filter { it.second.isNotEmpty() }.map { it.first }, raw.clues)
+            val s = able.singleOrNull() ?: return if (able.size > 1 && raw.complete) Identified(null, emptyList(), able, "escolha qual é", raw) else null
+            val found = solve(s, raw)
+            val full = found.singleOrNull() ?: return Identified(null, emptyList(), emptyList(), "faltou ler o ${raw.missing.first()}" +
+                if (found.size <= 4) ": pode ser ${found.mapNotNull { if (raw.cp == null) it.cp else it.hp }.joinToString(" ou ")}" else "", raw, likely = s)
+            return Identified(s, fit(s, full.cp!!, full.hp!!, full.ivs!!), emptyList(), null, full, raw.missing.firstOrNull())
+        }
+        /** The species is known, but not with these numbers. */
+        fun mismatch(list: List<Species>): Identified {
+            val near = byType(list, raw.clues)
+            val only = near.singleOrNull()
+            if (!raw.complete) return Identified(null, emptyList(), if (only == null) near else emptyList(),
+                "faltou ler o ${raw.missing.joinToString(" e o ")}", raw, likely = only)
+            return Identified(null, emptyList(), emptyList(), "PC, PS e IV não fecham: leia de novo", raw,
+                likely = only, fixes = only?.let { fixes(it, raw) }.orEmpty())
+        }
+
+        if (told.isNotEmpty()) return pick(told, sure = true) ?: mismatch(told)
+        val named = find(name)
+        if (family != null) {
+            val members = all.filter { it.family == family && it.released && !it.mega }
+            if (raw.complete) pick(members)?.let { return it }
+            // One number is missing: the name on top must also say which member of the family it is.
+            val sure = exact(name).filter { it in members }
+            if (sure.isNotEmpty()) return pick(sure) ?: mismatch(sure)
+            if (raw.complete) return Identified(null, emptyList(), emptyList(), "PC, PS e IV não fecham: leia de novo", raw)
+            return Identified(null, emptyList(), emptyList(), "faltou ler o ${raw.missing.joinToString(" e o ")}", raw, likely = members.singleOrNull())
+        }
+        if (!raw.complete) {
+            val sure = exact(name)
+            return if (sure.isNotEmpty()) pick(sure) ?: mismatch(sure)
+                else Identified(null, emptyList(), emptyList(), "faltou ler o ${raw.missing.joinToString(" e o ")}", raw)
+        }
 
         // Names made by this app: they start with the species or with one of its evolutions ("Chariz62U100" on a Charmander).
-        fun family(prefix: String) = fits(lineNames.filter { (_, names) -> names.any { it.startsWith(prefix) } }.map { it.first })
-        if (raw.complete) for (prefix in PvpNames.prefixes(name)) {
-            val found = family(prefix)
-            if (found.isNotEmpty()) return pick(found)
-        }
-        val named = find(name)
-        if (named.isNotEmpty()) {
-            val found = fits(named)
-            if (found.isNotEmpty()) return pick(found)
-            val why = if (raw.complete) "PC, PS e IV não combinam: confira a leitura" else "leitura incompleta"
-            return Identified(null, emptyList(), named, why)
-        }
-        if (!raw.complete) return Identified(null, emptyList(), emptyList(), "leitura incompleta")
+        fun line(prefix: String) = lineNames.filter { (_, names) -> names.any { it.startsWith(prefix) } }.map { it.first }
+        for (prefix in PvpNames.prefixes(name)) pick(line(prefix))?.let { return it }
+        if (named.isNotEmpty()) return pick(named) ?: mismatch(named)
         // Symbols in the name may be read as extra letters: offer the guesses, but never decide alone.
+        fun fits(list: List<Species>) = list.filter { fit(it, raw.cp!!, raw.hp!!, raw.ivs).isNotEmpty() }
         val prefix = normalize(name.takeWhile { !it.isDigit() })
         for (n in prefix.length downTo 4) {
-            val near = family(prefix.take(n))
-            if (near.isNotEmpty()) return Identified(null, emptyList(), near.map { it.first }.take(8), "confirme a espécie")
+            val near = fits(line(prefix.take(n)))
+            if (near.isNotEmpty()) return Identified(null, emptyList(), near.take(8), "confirme a espécie", raw)
         }
-        val any = fits(all.filter { !it.mega && it.released })
-        return Identified(null, emptyList(), any.map { it.first }.take(8), "apelido: escolha a espécie")
+        return Identified(null, emptyList(), byType(fits(all.filter { !it.mega && it.released }), raw.clues).take(8), "escolha a espécie", raw)
     }
 
     /** The moves of this species found among the lines of text, or null if there is no complete set. */

@@ -146,7 +146,7 @@ class CoreTest {
         val master = calc.peak(base, iv, League.MASTER)!!.second
         assertEquals(listOf(2415, 3203), listOf(master.position, master.cp))
         val r = raw("darumaka_galarian", 10.0, iv)
-        val card = Report(calc, advisor).card(r, dex.identify(r, mapOf("darumaka" to "darumaka_galarian")), false, false)
+        val card = Report(calc, advisor).card(r, dex.identify(r.copy(clues = Clues(types = setOf("ice")))), false, false)
         println(card)
         assertTrue(card, card.contains("GL 119º") && card.contains("LM 2415º"))
     }
@@ -384,8 +384,8 @@ class CoreTest {
         assertTrue(dex.identify(raw("ninetales_alolan", 20.0, iv, name)).let { f -> f.species?.id == "ninetales_alolan" || f.options.isNotEmpty() })
         assertEquals("Fletchin100", Advisor.nickname("{nome}{iv}", s("fletchinder"), Ivs(15, 15, 15), 1.0, none, false).let { "Fletchin100".takeIf { _ -> it.length <= 12 && it.endsWith("100") } })
         for (sp in dex.all) assertTrue(Advisor.nickname("{nome}{a}{d}{p} {gl}", sp, Ivs(15, 15, 15), 50.0, listOf(4096, 1, 1), true).length <= 12)
-        val aliased = dex.identify(raw("nidoqueen", 21.5, iv, "Fofo"), mapOf("fofo" to "nidoqueen"))
-        assertEquals("nidoqueen", aliased.species!!.id)
+        val told = dex.identify(raw("nidoqueen", 21.5, iv, "Fofo").copy(clues = Clues(told = "nidoqueen")))
+        assertEquals("nidoqueen", told.species!!.id)
     }
 
     @Test fun pvpRank() {

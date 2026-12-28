@@ -6,7 +6,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-/** Saved Pokemon and remembered nicknames, only on this phone. */
+/** Saved Pokemon, only on this phone. The aliases table of older versions stays in the file, unused. */
 class Store private constructor(context: Context) : SQLiteOpenHelper(context, "colecao.db", null, Schema.VERSION) {
     override fun onCreate(db: SQLiteDatabase) = Schema.create.forEach(db::execSQL)
     // Android runs this inside a transaction: a failure leaves the old database untouched.
@@ -63,14 +63,6 @@ class Store private constructor(context: Context) : SQLiteOpenHelper(context, "c
         } finally { db.endTransaction() }
     }
     fun delete(id: Long) { writableDatabase.delete("scans", "id=?", arrayOf("$id")) }
-
-    fun aliases(): Map<String, String> = readableDatabase.rawQuery("SELECT name, species FROM aliases", null)
-        .use { c -> generateSequence { if (c.moveToNext()) c.getString(0) to c.getString(1) else null }.toMap() }
-    fun remember(name: String, species: String) {
-        writableDatabase.insertWithOnConflict("aliases", null, ContentValues().apply {
-            put("name", Dex.normalize(name)); put("species", species)
-        }, SQLiteDatabase.CONFLICT_REPLACE)
-    }
 
     fun import(scans: List<Scan>): Int {
         val db = writableDatabase
