@@ -185,6 +185,26 @@ object Appraisal {
             b.y-a.y in 23..100 && abs(c.y-b.y-(b.y-a.y))<=6 &&
                 listOf(b,c).all { abs(it.x-a.x)<6 && abs(it.end-a.end)<6 }
         }
-        return matches.singleOrNull()?.map { it.value }.orEmpty()
+        if (matches.size <= 1) return matches.singleOrNull()?.map { it.value }.orEmpty()
+
+        // A background stripe can look like a fourth bar. Only break a tie if one
+        // whole triple has the two white dividers of the appraisal on several lines.
+        fun segmented(row: Track): Boolean {
+            val width = row.end - row.x + 1
+            fun divider(y: Int, third: Int): Boolean {
+                val center = row.x + width * third / 3
+                return (center-3..center+3).any { x ->
+                    val c = pixels[y*540+x]
+                    // Adjacent orange pixels can tint a white divider after scaling.
+                    (c shr 16 and 255) >= 240 && (c shr 8 and 255) >= 240 && (c and 255) >= 210
+                }
+            }
+            return tracks.count { t ->
+                t.y in row.y-2..row.y+6 && abs(t.x-row.x)<4 && abs(t.end-row.end)<4 &&
+                    t.value == row.value && divider(t.y, 1) && divider(t.y, 2)
+            } >= 3
+        }
+        val confirmed = rows.filter(::segmented).toSet()
+        return matches.singleOrNull { triple -> triple.all { it in confirmed } }?.map { it.value }.orEmpty()
     }
 }

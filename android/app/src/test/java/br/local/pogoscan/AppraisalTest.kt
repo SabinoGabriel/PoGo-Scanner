@@ -20,6 +20,30 @@ class AppraisalTest {
             assertEquals(ivs,Appraisal.bars(sample(ivs),1170))
         }
     }
+    @Test fun fourthStripeBelowStatsDoesNotHideTheThreeBars() {
+        val ivs = listOf(2, 11, 9)
+        val pixels = sample(ivs)
+        // An unrelated orange/grey edge aligns with the panel but has different gaps.
+        for (y in 931..935) for (x in 0..185) {
+            if (x !in 65..68 && x != 137 && x != 174)
+                pixels[y*540+45+x] = if (x < 136) 0xffa442 else 0xdedede
+        }
+        assertEquals(ivs, Appraisal.bars(pixels, 1170))
+        // Resampling next to orange pixels can tint the separators.
+        for (y in 832..840) for (x in listOf(105,106,107,168,169,170))
+            pixels[y*540+x] = 0xfff5dc
+        assertEquals(ivs, Appraisal.bars(pixels, 1170))
+    }
+
+    @Test fun twoPlausibleTriplesStayAmbiguous() {
+        assertTrue(Appraisal.bars(sample(listOf(2,11,9,11)),1170).isEmpty())
+        val pixels = sample(listOf(2,11,9,11))
+        for (y in 780..945) for (x in 45..230) {
+            if (pixels[y*540+x] == 0xffffff && (y-780)%52 <= 8) pixels[y*540+x] = 0xdedede
+        }
+        assertTrue(Appraisal.bars(pixels,1170).isEmpty())
+    }
+
     @Test fun rejectPartial() {
         assertTrue(Appraisal.bars(sample(listOf(1,2)),1170).isEmpty())
         assertTrue(Appraisal.bars(sample(listOf(15,15,15),0x0022ee),1170).isEmpty())
