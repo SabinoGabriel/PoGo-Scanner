@@ -27,7 +27,7 @@ Se houver outro APK, o botão **Baixar versão** abre o navegador. Se as notific
 4. Após fortalecer ou evoluir, procure **Comparar com…**. Confira os dois registros antes de usar **É o mesmo: atualizar**. Isso mantém o identificador anterior. Se forem diferentes, mantenha os dois.
 5. Confira **Sombroso** em **Mais**. A leitura pode detectar o texto de purificação, mas não reconhece todos os ícones, trajes, brilhantes ou sortudos.
 
-### Ficha do Pokémon na 0.4.9-dev
+### Ficha do Pokémon na 0.4.9-dev2
 
 Em **Minha coleção**, procure pelo nome, apelido ou PC exato e toque em um exemplar. A ficha reúne IVs, PC, PS, nível, captura e golpes. Os filtros e a ordenação continuam disponíveis na lista.
 
@@ -53,7 +53,7 @@ Para começar com uma coleção grande, cadastre os IVs primeiro. Use **Hoje, in
 
 Em **Nomes para copiar**, escolha os modelos normal e PvP, o mínimo e as letras da liga. No cartão, toque em **Copiar nome**. Quando houver só o nome normal, ele é copiado diretamente. Cole o apelido no jogo manualmente.
 
-Na 0.4.9-dev, abra **Montar por blocos** no modelo desejado. Cada toque adiciona um bloco ao final. Toque de novo para remover. Para mudar a ordem, remova e acrescente os blocos na sequência desejada ou edite o texto. Confira a prévia e o contador de 12 caracteres antes de salvar.
+Na 0.4.9-dev2, abra **Montar por blocos** no modelo desejado. Cada toque adiciona um bloco ao final. Toque de novo para remover. Para mudar a ordem, remova e acrescente os blocos na sequência desejada ou edite o texto. Confira a prévia e o contador de 12 caracteres antes de salvar.
 
 Um Charmander com IV 0/13/15 pode receber o nome `Chariz⁶²Ⓤ100`. A coleção continua registrando Charmander até que você atualize o exemplar.
 
@@ -91,9 +91,9 @@ Use `pokemon_id` para relacionar as linhas das quatro exportações. No PvP, `pe
 
 Para restaurar, selecione **Importar coleção** e escolha o `colecao.csv` original. Registros com identificador já presente mantêm os dados do celular. Confira a quantidade importada e as linhas ignoradas. Preserve uma cópia sem edições antes de abrir em planilhas. O backup não inclui preferências. O arquivo `leitura.csv` do scanner Python tem outro formato.
 
-### Datas da coleção na 0.4.9-dev
+### Datas da coleção na 0.4.9-dev2
 
-Antes de instalar, exporte seu CSV e guarde uma cópia. A 0.4.9-dev mantém o banco da 0.4.8-A (versão 4). Se você vier da 0.4.7, a migração ocorre ao abrir a coleção. O CSV conserva `data_ms` para a última leitura e inclui `cadastro_ms` e `pego_em` (AAAA-MM-DD). Para registros antigos, o horário existente é a melhor aproximação disponível do cadastro. Leituras sem data preservam a informação já salva. Datas de captura conhecidas e diferentes impedem a união automática.
+Antes de instalar, exporte seu CSV e guarde uma cópia. A 0.4.9-dev2 mantém o banco da 0.4.8-A (versão 4). Se você vier da 0.4.7, a migração ocorre ao abrir a coleção. O CSV conserva `data_ms` para a última leitura e inclui `cadastro_ms` e `pego_em` (AAAA-MM-DD). Para registros antigos, o horário existente é a melhor aproximação disponível do cadastro. Leituras sem data preservam a informação já salva. Datas de captura conhecidas e diferentes impedem a união automática.
 
 Se duas formas diferentes coincidirem em PC, PS e IVs, use **É o mesmo** para corrigir o exemplar mostrado ou **É outro** para cadastrar um novo. A escolha vale somente para aquele exemplar.
 
