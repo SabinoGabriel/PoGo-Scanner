@@ -55,14 +55,15 @@ fun Activity.editNames(app: App, onClose: () -> Unit = {}) {
 
     title("Nome de PvP")
     note("Usa o nome da evolução em que o IV é bom.")
-    val pvp = field(listOf("Nome, IV pequeno, liga e PvP" to PvpNames.DEFAULT, "Nome, liga e PvP" to "{nome}{liga}{pvp}",
+    val pvp = field(listOf("Nome, IV pequeno, liga e PvP" to PvpNames.DEFAULT, "Ataque, defesa, PS, liga, PvP e nome" to "{adp}{liga}{pvp}{nome}",
+        "Nome, liga e PvP" to "{nome}{liga}{pvp}",
         "Nome, liga e PvP pequeno" to "{nome}{liga}{pvp^}", "Nome, liga e posição" to "{nome}{liga}{pos}"), app.pvpTemplate)
     val circled = Switch(this).apply { text = "Liga em círculo: Ⓖ Ⓤ Ⓜ"; textSize = 15f; isChecked = app.circledLeague }
     box.addView(circled)
     val pvpPreview = preview()
 
     title("Mínimo de PvP")
-    note("Se nenhuma liga passar do mínimo, a evolução final de cada liga aparece com o aviso \"abaixo do mínimo\".")
+    note("A espécie também precisa atingir a nota mínima de Regras de destaque. Se nenhuma opção passar nos dois filtros, o app copia o nome normal.")
     val limit = label("", 14, "#103D38").also { box.addView(it) }
     val slider = SeekBar(this).apply { max = 100; progress = app.nameMinimum; contentDescription = "Mínimo de PvP" }
     box.addView(slider, LinearLayout.LayoutParams(-1, dp(44)))
@@ -72,11 +73,12 @@ fun Activity.editNames(app: App, onClose: () -> Unit = {}) {
     fun refresh() {
         val sample = app.dex.byId.getValue("charmander")
         val iv = Ivs(0, 13, 15)
-        val name = PvpNames.normal(app.calc, sample, iv, 10.0, false, circled.isChecked, normal.text.toString()).nickname
+        val name = PvpNames.normal(app.calc, sample, iv, 10.0, false, circled.isChecked, normal.text.toString(), slider.progress).nickname
         normalPreview.text = "Charmander 0/13/15: $name  (${name.length}/${Advisor.NAME_LIMIT})"
-        val best = PvpNames.choices(app.calc, sample, iv, 10.0, false, 0, circled.isChecked, pvp.text.toString())
-            .first { "Charizard · ${League.ULTRA.title}" in it.description }.nickname
-        pvpPreview.text = "Mesmo Charmander na Ultraliga: $best  (${best.length}/${Advisor.NAME_LIMIT})"
+        val best = PvpNames.choices(app.calc, sample, iv, 10.0, false, slider.progress, circled.isChecked, pvp.text.toString())
+            .firstOrNull { "Charizard · ${League.ULTRA.title}" in it.description }?.nickname
+        pvpPreview.text = if (best == null) "Charizard na Ultraliga fica fora dos filtros atuais."
+            else "Mesmo Charmander na Ultraliga: $best  (${best.length}/${Advisor.NAME_LIMIT})"
         limit.text = minimumText(slider.progress)
     }
     normal.onChange(::refresh)

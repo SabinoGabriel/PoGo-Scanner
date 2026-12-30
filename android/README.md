@@ -22,7 +22,7 @@ Se houver outro APK, o botão **Baixar versão** abre o navegador. Se as notific
 ## Catalogar e conferir
 
 1. Ative **Ler e salvar sozinho, sem tocar** para registrar vários exemplares. Passe de um para outro com a avaliação aberta e espere o cartão atualizar. No modo manual, use **IV → Salvar**.
-2. Confira o PC, o PS máximo e os IVs de ataque, defesa e PS. Quando mais de uma forma combinar com os valores, escolha a correta no cartão. Para corrigir depois, abra **Minha coleção → exemplar → Corrigir espécie**.
+2. Confira o PC, o PS máximo e os IVs de ataque, defesa e PS. Se houver dúvida de espécie ou forma, o app aguarda sua escolha antes de salvar. Use **Corrigir** no cartão ou **Minha coleção → exemplar → Corrigir espécie**. A correção mantém o registro e pede confirmação antes de remover golpes incompatíveis.
 3. Se aparecer **É outro**, confirme só quando houver dois exemplares distintos com os mesmos dados. Uma troca rápida pode passar despercebida. Compare a contagem com a quantidade de exemplares lidos.
 4. Após fortalecer ou evoluir, procure **Comparar com…**. Confira os dois registros antes de usar **É o mesmo: atualizar**. Isso mantém o identificador anterior. Se forem diferentes, mantenha os dois.
 5. Confira **Sombroso** em **Mais**. A leitura pode detectar o texto de purificação, mas não reconhece todos os ícones, trajes, brilhantes ou sortudos.
@@ -35,7 +35,7 @@ Para começar com uma coleção grande, cadastre os IVs primeiro. Use **Hoje, in
 
 ## Entender o PvP e os apelidos
 
-Em **Nomes para copiar**, escolha os modelos normal e PvP, o mínimo e as letras da liga. No cartão, use **Mais → Mínimo de PvP** para ajustar o filtro ou **Copiar nome** para escolher uma opção. Cole o apelido no jogo manualmente.
+Em **Nomes para copiar**, escolha os modelos normal e PvP, o mínimo e as letras da liga. No cartão, toque em **Copiar nome**. Quando houver só o nome normal, ele é copiado diretamente. Cole o apelido no jogo manualmente.
 
 Um Charmander com IV 0/13/15 pode receber o nome `Chariz⁶²Ⓤ100`. A coleção continua registrando Charmander até que você atualize o exemplar.
 
@@ -46,7 +46,7 @@ Um Charmander com IV 0/13/15 pode receber o nome `Chariz⁶²Ⓤ100`. A coleçã
 | `Ⓤ` | Ultra-liga. G indica Grande, U indica Ultra e M indica Mestra. As letras também podem aparecer sem círculo. |
 | `100` | Primeiro lugar no ranking de IV da espécie nessa liga |
 
-O mínimo padrão de **90%** inclui as 410 primeiras posições entre as 4.096 combinações. Se nenhuma opção atingir o mínimo, o app ainda oferece evoluções finais com o aviso **abaixo do mínimo**. A nota competitiva da espécie é outro critério, ajustável em **Regras de destaque**.
+O mínimo padrão de **90%** inclui as 410 primeiras posições entre as 4.096 combinações. A fase evolutiva também precisa atingir a nota competitiva mínima da liga, configurada em **Regras de destaque** (80 por padrão). O modelo `{adp}{liga}{pvp}{nome}` reserva um caractere para cada IV e abrevia o nome, como em `⓪⑬⑮Ⓤ100Chari`.
 
 O modelo padrão de PvP é `{nome}{iv^}{liga}{pvp}`. Troque `{pvp}` por `{pos}` para mostrar a posição ou por `{pvp^}` para usar números sobrescritos. Comece pelo nome para facilitar a releitura. Teste os símbolos em um exemplar antes de renomear vários.
 
@@ -64,7 +64,7 @@ Abra **Minha coleção → Exportar, importar e busca**. Salve os arquivos fora 
 
 | Arquivo | Conteúdo | Pode restaurar a coleção? |
 |---|---|---|
-| `colecao.csv` | Registros, IVs, nível, espécie, estado sombroso, golpes cadastrados e identificador | Sim |
+| `colecao.csv` | Registros, datas, IVs, nível, espécie, estado sombroso, golpes cadastrados e identificador | Sim |
 | `pvp.csv` | Uma linha por estágio e liga elegível, com posição, nota e custos de fortalecimento | Não |
 | `reides.csv` | Até 20 atacantes por tipo | Não |
 | `reides-todos.csv` | Todos os atacantes classificados por tipo | Não |
@@ -74,6 +74,12 @@ Use `pokemon_id` para relacionar as linhas das quatro exportações. No PvP, `pe
 Para restaurar, selecione **Importar coleção** e escolha o `colecao.csv` original. Registros com identificador já presente mantêm os dados do celular. Confira a quantidade importada e as linhas ignoradas. Preserve uma cópia sem edições antes de abrir em planilhas. O backup não inclui preferências. O arquivo `leitura.csv` do scanner Python tem outro formato.
 
 <a id="problemas"></a>
+### Datas da coleção na 0.4.8-A
+
+Antes de instalar, exporte seu CSV e guarde uma cópia. O banco passa para a versão 4. O CSV conserva `data_ms` para a última leitura e acrescenta `cadastro_ms` e `pego_em` (AAAA-MM-DD). Para registros antigos, o horário existente é a melhor aproximação disponível do cadastro. A data da captura fica vazia até ser lida no jogo. Leituras sem data preservam a informação já salva. Datas de captura conhecidas e diferentes impedem a união automática.
+
+Se duas formas diferentes coincidirem em PC, PS e IVs, use **É o mesmo** para corrigir o exemplar mostrado ou **É outro** para cadastrar um novo. A escolha vale somente para aquele exemplar.
+
 ## Solução de problemas
 
 | Sintoma | O que conferir |

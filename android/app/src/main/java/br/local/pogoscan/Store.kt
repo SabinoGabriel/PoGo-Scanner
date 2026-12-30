@@ -22,28 +22,30 @@ class Store private constructor(context: Context) : SQLiteOpenHelper(context, "c
         put("a", s.ivs.atk); put("d", s.ivs.def); put("s", s.ivs.sta); put("level", s.level); put("shadow", if (s.shadow) 1 else 0)
         put("fast", s.moves?.fast ?: ""); put("charged", s.moves?.charged?.joinToString(",") ?: "")
         put("uid", s.uid)
+        put("created_at", s.createdAt)
+        put("caught", s.caught.orEmpty())
     }
     private fun read(c: Cursor) = Scan(c.getLong(0), c.getLong(1), c.getString(2), c.getString(3), c.getInt(4), c.getInt(5),
-        Ivs(c.getInt(6), c.getInt(7), c.getInt(8)), c.getDouble(9), c.getInt(10) == 1, movesOf(c.getString(11), c.getString(12)), c.getString(13))
+        Ivs(c.getInt(6), c.getInt(7), c.getInt(8)), c.getDouble(9), c.getInt(10) == 1, movesOf(c.getString(11), c.getString(12)), c.getString(13),
+        c.getLong(14), c.getString(15).ifBlank { null })
 
     fun all(): List<Scan> = readableDatabase.rawQuery("SELECT * FROM scans ORDER BY time DESC, id DESC", null)
         .use { c -> generateSequence { if (c.moveToNext()) read(c) else null }.toList() }
     fun count(): Int = readableDatabase.rawQuery("SELECT COUNT(*) FROM scans", null).use { it.moveToFirst(); it.getInt(0) }
 
+    fun candidates(s: Scan) = readableDatabase.rawQuery("SELECT * FROM scans WHERE cp=? AND hp=? ORDER BY id DESC",
+        arrayOf("${s.cp}", "${s.hp}")).use { c -> generateSequence { if (c.moveToNext()) read(c) else null }.toList() }
+
     /** Saves the scan, or returns the one already saved. [another] saves it even if the numbers repeat. */
     fun save(s: Scan, another: Boolean = false): Pair<Scan, Boolean> {
-        val same = if (another) null else readableDatabase.rawQuery("SELECT * FROM scans WHERE cp=? AND hp=? ORDER BY id DESC", arrayOf("${s.cp}", "${s.hp}"))
-            .use { c -> generateSequence { if (c.moveToNext()) read(c) else null }.filter { it.matches(s) }.toList() }
-            .let { found -> found.firstOrNull { it.species == s.species && it.shadow == s.shadow } ?: found.firstOrNull() }
+        require(s.species.isNotBlank())
+        val same = if (another) null else candidates(s).filter { it.matches(s) }
+            .maxByOrNull { (if (s.caught != null && s.caught == it.caught) 4 else 0) +
+                (if (it.species == s.species) 2 else 0) + (if (it.shadow == s.shadow) 1 else 0) }
         if (same == null) return insert(s) to true
-        if (same.species.isNotEmpty() || s.species.isEmpty()) {
-            // Renamed in the game: keep the name that is on the screen now.
-            val current = if (same.nameRead == s.nameRead) same else same.copy(nameRead = s.nameRead).also(::update)
-            return current to false
-        }
-        val fixed = same.copy(species = s.species, level = s.level)
-        update(fixed)
-        return fixed to false
+        val current = same.refreshed(s).copy(species = s.species, level = s.level)
+        update(current)
+        return current to false
     }
     private fun insert(scan: Scan): Scan {
         val s = if (scan.uid.isEmpty()) scan.copy(uid = Schema.newUid()) else scan
@@ -52,6 +54,7 @@ class Store private constructor(context: Context) : SQLiteOpenHelper(context, "c
     fun update(s: Scan) { writableDatabase.update("scans", values(s), "id=?", arrayOf("${s.id}")) }
     /** Replaces the old record by the newer reading of the same Pokemon. */
     fun merge(old: Scan, read: Scan): Scan {
+        require(old.id != read.id && (old.caught == null || read.caught == null || old.caught == read.caught))
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -85,7 +88,7 @@ class Store private constructor(context: Context) : SQLiteOpenHelper(context, "c
 
 /** CSV used both to look at the collection on a computer and as a backup. */
 object Csv {
-    private const val HEADER = "data_ms;nome_lido;id_especie;especie;pc;ps;ataque;defesa;ps_iv;iv_percentual;nivel;sombroso;destaque;golpe_agil;golpes_carregados;pokemon_id"
+    private const val HEADER = "data_ms;nome_lido;id_especie;especie;pc;ps;ataque;defesa;ps_iv;iv_percentual;nivel;sombroso;destaque;golpe_agil;golpes_carregados;pokemon_id;cadastro_ms;pego_em"
 
     fun quote(text: String): String {
         // A leading symbol would be run as a formula by spreadsheet programs.
@@ -97,7 +100,7 @@ object Csv {
         listOf("${s.time}", quote(s.nameRead), s.species, quote(dex.byId[s.species]?.label ?: ""), "${s.cp}", "${s.hp}", "${s.ivs.atk}",
             "${s.ivs.def}", "${s.ivs.sta}", "${s.ivs.percent}", "${s.level}", if (s.shadow) "sim" else "nao",
             quote(highlights(s).joinToString(" | ")),
-            s.moves?.fast ?: "", s.moves?.charged?.joinToString(",") ?: "", s.uid).joinToString(";")
+            s.moves?.fast ?: "", s.moves?.charged?.joinToString(",") ?: "", s.uid, s.createdAt, s.caught.orEmpty()).joinToString(";")
     }
 
     private fun split(line: String): List<String> {
@@ -134,7 +137,8 @@ object Csv {
                 val known = Store.movesOf(optional("golpe_agil"), optional("golpes_carregados"))
                     ?.takeIf { m -> dex.byId[c[2]]?.allows(m) == true }
                 Scan(0, time, c[1].removePrefix("'"), c[2], c[4].toInt(), c[5].toInt(), iv, c[10].toDouble(), c[11] == "sim",
-                    known, uid)
+                    known, uid, optional("cadastro_ms").ifBlank { c[0] }.toLong(),
+                    optional("pego_em").takeIf { it.isNotBlank() }?.let { java.time.LocalDate.parse(it).toString() })
             } catch (e: RuntimeException) { null }
         }
         return scans to lines.size - 1 - scans.size

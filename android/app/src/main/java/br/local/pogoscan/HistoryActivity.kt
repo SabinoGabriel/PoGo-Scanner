@@ -90,9 +90,13 @@ class HistoryActivity : Activity() {
             if (fits.isEmpty()) toast("Nenhuma espécie combina com estes números. Exclua e leia de novo.")
             else chooseSpecies("Espécies que combinam", fits) { sp ->
                 val fixed = s.withSpecies(sp, app.dex.fit(sp, s.cp, s.hp, s.ivs).first())
-                app.store.update(fixed)
-                if (s.moves != null && fixed.moves == null) toast("Os golpes não existem em ${sp.label} e foram apagados.")
-                load()
+                fun applyFix() { app.store.update(fixed); load() }
+                if (s.moves != null && fixed.moves == null) {
+                    AlertDialog.Builder(this).setTitle("Corrigir para ${sp.label}?")
+                        .setMessage("Os golpes incompatíveis serão removidos.")
+                        .setPositiveButton("Corrigir") { _, _ -> applyFix() }
+                        .setNegativeButton("Cancelar", null).show()
+                } else applyFix()
             }
         }
         actions += (if (s.shadow) "Desmarcar sombroso" else "Marcar como sombroso") to { app.store.update(s.copy(shadow = !s.shadow)); load() }

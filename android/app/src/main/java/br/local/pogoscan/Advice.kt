@@ -8,23 +8,35 @@ data class Scan(
     val cp: Int, val hp: Int, val ivs: Ivs, val level: Double, val shadow: Boolean,
     val moves: Moves? = null,
     /** Identifies this Pokemon forever: through power ups, evolutions, exports and backups. */
-    val uid: String = ""
+    val uid: String = "",
+    val createdAt: Long = time,
+    val caught: String? = null
 ) {
+    private fun compatibleDate(read: Scan) = caught == null || read.caught == null || caught == read.caught
+    private fun sameNumbers(read: Scan) = cp == read.cp && hp == read.hp && ivs == read.ivs && compatibleDate(read)
+
+    fun formConflict(read: Scan, dex: Dex): Boolean {
+        val current = dex.byId[species] ?: return false
+        return sameNumbers(read) && species != read.species && current.dex == dex.byId[read.species]?.dex
+    }
+
+    fun refreshed(read: Scan) = copy(time = read.time, nameRead = read.nameRead, caught = caught ?: read.caught)
+
     /** Whether [read] may be this same Pokemon seen again. Known and different species never are. */
-    fun matches(read: Scan) = cp == read.cp && hp == read.hp && ivs == read.ivs &&
+    fun matches(read: Scan) = sameNumbers(read) &&
         if (species.isNotEmpty() && read.species.isNotEmpty()) species == read.species else nameRead == read.nameRead
 
     /** Whether [read] looks like this Pokemon after powering up or evolving: IVs never change. */
     fun grewInto(read: Scan, dex: Dex): Boolean {
         val before = dex.byId[species] ?: return false
-        return id != read.id && ivs == read.ivs && read.cp > cp && read.level >= level && dex.line(before).any { it.id == read.species }
+        return id != read.id && compatibleDate(read) && ivs == read.ivs && read.cp > cp && read.level >= level && dex.line(before).any { it.id == read.species }
     }
 
     /** Changes the species; moves the new one cannot have are dropped. */
     fun withSpecies(s: Species, newLevel: Double) = copy(species = s.id, level = newLevel, moves = moves?.takeIf { s.allows(it) })
 
     /** This record with the numbers of the newer reading. Evolving changes the moves. */
-    fun updatedWith(read: Scan) = copy(time = read.time, nameRead = read.nameRead, species = read.species, cp = read.cp, hp = read.hp,
+    fun updatedWith(read: Scan) = refreshed(read).copy(species = read.species, cp = read.cp, hp = read.hp,
         level = read.level, shadow = shadow || read.shadow, moves = read.moves ?: moves.takeIf { species == read.species })
 }
 

@@ -33,25 +33,26 @@ class CoreTest {
         assertTrue(names("bergmite", iv, 95).isEmpty())
     }
 
-    @Test fun ordinaryBergmiteStillGetsCompleteNames() {
+    @Test fun ordinaryBergmiteGetsOnlyItsNormalName() {
         val iv = Ivs(6, 4, 12)
         for (normal in listOf("{nome}{iv}{liga}{pvp}", "{Nome}{iv}{ liga }{PVP}", "{nome}{iv^}")) for (circled in listOf(true, false)) {
             val all = PvpNames.all(calc, s("bergmite"), iv, 10.0, false, 90, circled, normal, PvpNames.DEFAULT)
             println("Bergmite $normal: " + all.joinToString(" | ") { it.preview.replace("\n", " = ") })
             assertTrue(all.none { '{' in it.nickname || '}' in it.nickname || it.nickname.length > 12 })
-            assertEquals(3, all.count { "abaixo do mínimo" in it.description })
-            assertTrue(all.drop(1).all { it.nickname.startsWith("Aval") })
+            assertEquals(1, all.size)
             val first = all[0].nickname
-            if (PvpNames.usesLeague(normal)) assertTrue(first, Regex("Avalu?g*49.\\d{1,3}").matches(first)) else assertEquals("Bergmite⁴⁹", first)
+            assertEquals(if (PvpNames.usesLeague(normal)) "Bergmite49" else "Bergmite⁴⁹", first)
             for (choice in all) assertEquals(choice.nickname, "bergmite", dex.identify(raw("bergmite", 10.0, iv, choice.nickname)).species?.id)
         }
         assertEquals("Bergmite49", Advisor.nickname("{nome}{iv}{errado}", s("bergmite"), iv, 10.0, listOf(1, 1, 1), false))
     }
 
-    @Test fun everySpeciesGetsAnEvolutionLeagueAndPvpValue() {
+    @Test fun customNormalTemplateNeverInventsALeague() {
         for (sp in dex.all.filter { !it.mega }.filterIndexed { i, _ -> i % 20 == 0 }) {
             val name = PvpNames.normal(calc, sp, Ivs(6, 4, 12), 1.0, false, true, "{nome}{iv}{liga}{pvp}").nickname
-            assertTrue("${sp.id}: $name", Regex(".{2,}49[ⒼⓊⓂ]\\d{1,3}").matches(name) && name.length <= 12)
+            val eligible = PvpNames.choices(calc, sp, Ivs(6, 4, 12), 1.0, false, 90, true, "{nome}{iv}{liga}{pvp}")
+            assertEquals(eligible.firstOrNull()?.nickname ?: (sp.name.take(10).trim() + "49"), name)
+            assertTrue(name.length <= 12)
         }
     }
 
@@ -173,7 +174,7 @@ class CoreTest {
     }
 
     @Test fun databaseUpgradeKeepsNineHundredRecords() {
-        for (from in 1..2) DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+        for (from in 1..3) DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
             fun run(sql: String, vararg args: Any) { db.prepareStatement(sql).use { p -> args.forEachIndexed { i, a -> p.setObject(i + 1, a) }; p.executeUpdate() } }
             fun <T> rows(sql: String, read: (java.sql.ResultSet) -> T) = db.createStatement().use { st ->
                 st.executeQuery(sql).use { r -> generateSequence { if (r.next()) read(r) else null }.toList() } }
@@ -186,7 +187,14 @@ class CoreTest {
             // The last two are identical on purpose
             for (i in 1..900) { val n = minOf(i, 899); run("INSERT INTO scans(id,time,name,species,cp,hp,a,d,s,level,shadow) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                 i, 1000L + n, "nome$i", "eevee", 100 + n, 50, n % 16, 2, 3, 20.5, i % 2) }
-            if (from == 2) run("UPDATE scans SET fast='TACKLE', charged='DIG,SWIFT'")
+            if (from == 3) {
+                run("ALTER TABLE scans ADD COLUMN fast TEXT NOT NULL DEFAULT ''")
+                run("ALTER TABLE scans ADD COLUMN charged TEXT NOT NULL DEFAULT ''")
+                run("ALTER TABLE scans ADD COLUMN uid TEXT NOT NULL DEFAULT ''")
+                run("UPDATE scans SET uid='original-' || id")
+                run("CREATE UNIQUE INDEX scans_uid ON scans(uid)")
+            }
+            if (from >= 2) run("UPDATE scans SET fast='TACKLE', charged='DIG,SWIFT'")
             val before = rows("SELECT id,time,name,species,cp,hp,a,d,s,level,shadow FROM scans ORDER BY id") { r -> (1..11).map { r.getString(it) } }
 
             Schema.upgrade(from, { sql, args -> run(sql, *args) }) { rows("SELECT id,time,cp,hp,a,d,s FROM scans ORDER BY id") {
@@ -195,9 +203,11 @@ class CoreTest {
             assertEquals(before, rows("SELECT id,time,name,species,cp,hp,a,d,s,level,shadow FROM scans ORDER BY id") { r -> (1..11).map { r.getString(it) } })
             val uids = rows("SELECT uid FROM scans ORDER BY id") { it.getString(1) }
             assertEquals(900, uids.toSet().size)
-            assertEquals(Schema.legacyUid(1001, 101, 50, Ivs(1, 2, 3)), uids[0]) // an old backup recognizes it
+            if (from == 3) assertEquals((1..900).map { "original-$it" }, uids)
+            else assertEquals(Schema.legacyUid(1001, 101, 50, Ivs(1, 2, 3)), uids[0])
+            assertEquals(900, rows("SELECT id FROM scans WHERE created_at=time AND caught=''") { it.getInt(1) }.size)
             assertEquals(listOf("eevee"), rows("SELECT species FROM aliases") { it.getString(1) })
-            if (from == 2) assertEquals(900, rows("SELECT id FROM scans WHERE charged='DIG,SWIFT'") { it.getInt(1) }.size)
+            if (from >= 2) assertEquals(900, rows("SELECT id FROM scans WHERE charged='DIG,SWIFT'") { it.getInt(1) }.size)
             // Same column order as a new database: the app reads columns by position
             val upgraded = rows("PRAGMA table_info(scans)") { it.getString("name") }
             DriverManager.getConnection("jdbc:sqlite::memory:").use { fresh ->

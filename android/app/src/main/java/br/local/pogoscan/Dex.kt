@@ -71,7 +71,16 @@ data class Raw(val name: String?, val cp: Int?, val hp: Int?, val ivs: Ivs?, val
 class Identified(val species: Species?, val levels: List<Double>, val options: List<Species>, val problem: String?,
                  val raw: Raw, val filled: String? = null, val likely: Species? = null, val fixes: List<Raw> = emptyList())
 
+fun Identified.asScan(time: Long, shadow: Boolean): Scan? {
+    val chosen = species ?: return null
+    return Scan(0, time, raw.name ?: chosen.name, chosen.id, raw.cp ?: return null, raw.hp ?: return null,
+        raw.ivs ?: return null, levels.firstOrNull() ?: return null, shadow, caught = raw.clues.caught)
+}
+
 class Dex(pokemon: Sequence<String>, moveRows: Sequence<String>, levelRows: Sequence<String>, typeRows: Sequence<String>) {
+    fun compatibleForms(s: Species, raw: Raw) = all.filter {
+        it.dex == s.dex && !it.mega && raw.complete && fit(it, raw.cp!!, raw.hp!!, raw.ivs!!).isNotEmpty()
+    }
     val levels = levelRows.rows().map { LevelRow(it[0].toDouble(), it[1].toDouble(), it[2].toInt(), it[3].toInt(), it[4].toInt()) }
     val moves = moveRows.rows().map {
         Move(it[0], it[1], it[2], it[3].toDouble(), it[4].toInt(), it[5].toInt(), it[6].toInt(),

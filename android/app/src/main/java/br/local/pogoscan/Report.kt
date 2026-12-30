@@ -63,6 +63,9 @@ class Report(private val calc: Calc, private val advisor: Advisor) {
     fun detail(e: Scan): String {
         val s = dex.byId[e.species] ?: return "Espécie não definida. Texto lido: ${e.nameRead}"
         val out = StringBuilder("PC ${e.cp} · PS ${e.hp} · IV ${e.ivs} (${e.ivs.percent}%) · nível ${num(e.level)}\nGolpes: ${moves(e.moves)}\n")
+        val date = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR"))
+        out.append("Captura: ${e.caught?.split('-')?.reversed()?.joinToString("/") ?: "sem data"}\n")
+        out.append("Cadastro: ${date.format(java.util.Date(e.createdAt))}\nÚltima leitura: ${date.format(java.util.Date(e.time))}\n")
         for (h in advisor.highlights(s, e.ivs, e.level, e.shadow)) out.append("★ $h\n")
         out.append("\nPVP\n")
         for (t in dex.line(s)) for (league in League.values()) {

@@ -18,6 +18,17 @@ class SwipeWatcher {
     fun accept(ivs: Ivs?) { full = ivs?.total ?: 0; swiped = false }
 }
 
+/** A failed frame starts one retry window, not a new deadline on every tick. */
+class IvRetry {
+    private var start: Long? = null
+    fun reset() { start = null }
+    fun waiting(now: Long, complete: Boolean): Boolean {
+        if (complete) { reset(); return false }
+        val since = start ?: now.also { start = it }
+        return now - since < 2000
+    }
+}
+
 object Appraisal {
     /** A line of text and where its centre is, from 0 to 1. */
     data class Line(val text:String,val y:Float,val x:Float=.5f)
@@ -60,20 +71,27 @@ object Appraisal {
         return Line("${pair.first}/${pair.second}",row[0].y).takeIf { health(it) != null }
     }
 
+    private val repairedPc = Regex("""(?i)^P[CO0]\s*([0-9Il]{2,4})$""")
     fun parse(lines:List<Line>, bars:List<Int?>):Raw {
-        val cp = lines.filter { it.y < .32 }.firstNotNullOfOrNull { CP.find(it.text)?.groupValues?.get(1) } ?: bareCp(lines)
         val hp = lines.firstOrNull { health(it) != null } ?: bareHp(lines)
         // The name does not depend on the HP: without it, look where the game shows the name.
         val place = hp?.let { it.y-.129f..it.y-.008f } ?: .36f.. .445f
-        val name = lines.filter { it.y in place && WORD.containsMatchIn(it.text) && it.text.length in 2..24 && HP.find(it.text) == null && !COUNTER.matches(it.text) }
+        val name = lines.filter { it.y in place && WORD.containsMatchIn(it.text) && it.text.length in 2..24 && HP.find(it.text) == null &&
+            !COUNTER.matches(it.text) && flat(it.text) !in setOf("pokemonsortudo", "luckypokemon") }
             .maxByOrNull { it.y }?.text?.replace(Regex("""\s*[/\\|✎]$"""),"")?.trim()
         val iv = bars.filterNotNull().takeIf { bars.size == 3 && it.size == 3 }?.let { Ivs(it[0],it[1],it[2]) }
+        // A repaired PC needs both other measurements. Dex.solve checks the full tuple before saving.
+        val cp = lines.filter { it.y < .32 }.firstNotNullOfOrNull { CP.find(it.text)?.groupValues?.get(1) }
+            ?: bareCp(lines) ?: if (hp != null && iv != null) lines.filter { it.y < .09f }.firstNotNullOfOrNull {
+                repairedPc.matchEntire(it.text.trim())?.groupValues?.get(1)?.replace(Regex("[Il]", RegexOption.IGNORE_CASE), "1")
+            } else null
 
         // "O Pokémon Snorlax foi pego em 27/12/2026 perto de ...": the place is never kept.
         val bottom = lines.filter { it.y > .8f }.sortedBy { it.y }.map { flat(it.text) }
         val told = TOLD.find(bottom.joinToString(""))?.groupValues?.get(1)
         val caught = bottom.firstNotNullOfOrNull { t -> CAUGHT.find(t)?.takeIf { told != null || "perto" in t || "pegoem" in t } }
             ?.let { "${it.groupValues[3]}-${it.groupValues[2]}-${it.groupValues[1]}" }
+            ?.takeIf { runCatching { java.time.LocalDate.parse(it) }.isSuccess }
 
         val typeLines = lines.filter { it.y in .535f.. .59f && it.x in .3f.. .7f }
         val parts = typeLines.flatMap { it.text.split("/") }.map { Dex.normalize(it) }.filter { it.isNotEmpty() }
