@@ -2,24 +2,26 @@
 
 Leia a avaliação de um Pokémon no Android, compare suas evoluções para PvP e monte equipes de reide com os exemplares da sua coleção. A leitura funciona offline, sem login. O app não controla o jogo.
 
-**[Baixar o APK de teste 0.4.9-dev2 para Android](https://raw.githubusercontent.com/SabinoGabriel/PoGo-Scanner/0773e30e4e78db8cd7625674a9bfcf7b4d241cd7/android/IV-de-bolso-0.4.9-dev2.apk)** · 21,6 MiB · Android 11 ou superior · ARM64
+**[Baixar o APK de teste 0.5.2 para Android](https://raw.githubusercontent.com/SabinoGabriel/PoGo-Scanner/bb0cc55fdc917eda9b1346f065c927c9f8dce435/android/IV-de-bolso-0.5.2.apk)** · 22,4 MiB · Android 11 ou superior · ARM64
 
-Abra o link acima no celular e confira se o arquivo é **IV-de-bolso-0.4.9-dev2.apk**. Esta compilação experimental corrige a leitura das barras de IV e ainda precisa de validação no celular. O arquivo sem número de versão continua sendo o da [0.4.7 na main](https://github.com/SabinoGabriel/PoGo-Scanner/tree/main#readme).
+Abra o link acima no celular e confira se o arquivo é **IV-de-bolso-0.5.2.apk**. Esta compilação experimental traz a nova faixa de leitura, a coleção com filtros e a lixeira local. Ela passou nos testes automatizados e ainda precisa de validação no celular. O arquivo sem número de versão continua sendo o da [0.4.7 na main](https://github.com/SabinoGabriel/PoGo-Scanner/tree/main#readme).
 
-> **Antes de instalar**, abra **Minha coleção → Exportar, importar e busca → Exportar coleção** e guarde o `colecao.csv` fora do app. A 0.4.9-dev2 substitui a 0.4.9-dev, a 0.4.8-A ou a 0.4.7 no aparelho. O Android normalmente bloqueia a volta direta a essas versões. Instale por cima e confira o total da coleção. Se a instalação falhar, não desinstale o app. Isso apagaria os dados locais.
+> **Antes de instalar**, abra **Minha coleção → Exportar, importar e busca → Exportar coleção** e guarde o `colecao.csv` fora do app. A 0.5.2 substitui a 0.4.9-dev2 ou uma versão anterior no aparelho e atualiza o banco da coleção. O Android normalmente bloqueia a volta direta a essas versões. Instale por cima e confira o total da coleção. Se a instalação falhar, não desinstale o app. Isso apagaria os dados locais.
 
 [Guia do aplicativo](android/README.md) · [Scanner para Windows](scanner/README.md) · [Compilar e contribuir](CONTRIBUTING.md)
 
-## O que testar na 0.4.9-dev2
+## O que testar na 0.5.2
 
-- **Coleção e ficha.** Busque pelo nome, apelido ou PC exato. Toque no exemplar para conferir IVs, nível, golpes e captura. Em **Corrigir dados**, o app valida os números antes de salvar.
-- **PvP por fase.** Compare as opções de Grande Liga e Ultraliga que atingem a nota mínima e toque em **Calcular custo**.
-- **Fortalecer e evoluir.** Simule PC, PS, poeira, doces e doces GG sem alterar o registro. Em **Como evoluir**, consulte as condições especiais e os descontos por troca.
-- **Nomes para copiar.** Use **Montar por blocos** para personalizar os modelos normal e PvP. Confira a prévia e o limite de 12 caracteres.
+- **Faixa e detalhes.** Leia vários exemplares em sequência. Confira se a faixa deixa os dados do jogo visíveis e se o arco de nível permite tocar na tela.
+- **Correção manual.** Em uma leitura incompleta, use **Ver texto lido** ou **Corrigir**. O app só aceita números que combinam com a espécie.
+- **Formas e datas.** Releia um exemplar com forma regional já salvo. Se a data de captura for diferente, o app pergunta se é o mesmo.
+- **Coleção.** Experimente os filtros, a proteção, a seleção múltipla e o histórico de alterações.
+- **Lixeira local.** Mova um registro e restaure. As sugestões servem para revisão. O app não transfere nada no jogo, então confira cada exemplar antes de decidir.
+- **Aparência.** Alterne entre os temas em **Início → Ajustes**.
 
-O scanner agora verifica as divisórias da avaliação quando o fundo parece formar uma quarta barra. Nos testes com capturas de tela, reconheceu Oranguru (2/11/9) e Walrein (0/3/15). Se houver mais de uma interpretação possível, o app pede nova leitura. A nova faixa e o arco de nível ainda estão pendentes.
+Veja todas as mudanças no [histórico](CHANGELOG.md) e as próximas etapas no [plano de desenvolvimento](ROADMAP.md).
 
-**Problemas conhecidos.** Se o tipo ficar ilegível, o app pode perguntar de novo a forma de um exemplar já salvo. Uma data de captura lida incorretamente pode gerar uma duplicata. Na importação, uma data inválida em `pego_em` pode fazer o app ignorar a linha inteira. Mantenha essa coluna vazia ou no formato `AAAA-MM-DD` e preserve o CSV original.
+**Problema conhecido.** A importação de CSV ainda aceita linhas em que PC, PS e IVs não combinam com a espécie. Preserve o CSV original e evite editar esses números.
 
 ## Primeira leitura
 
@@ -43,10 +45,10 @@ Os resultados dependem da leitura da tela e dos dados incluídos no APK. Confira
 
 ## Conferir o arquivo
 
-O APK 0.4.9-dev2 (código 20) é distribuído fora da Play Store e usa a mesma assinatura da 0.4.7 e da 0.4.8-A. Para verificar o download no Windows, rode `Get-FileHash .\IV-de-bolso-0.4.9-dev2.apk -Algorithm SHA256` na pasta do arquivo e compare o resultado com o SHA-256 abaixo.
+O APK 0.5.2 (código 21) é distribuído fora da Play Store e usa a mesma assinatura das versões anteriores. Para verificar o download no Windows, rode `Get-FileHash .\IV-de-bolso-0.5.2.apk -Algorithm SHA256` na pasta do arquivo e compare o resultado com o SHA-256 abaixo.
 
 ```text
-802FBF9A367A5F763F98BC66F204AAFA3F1D30CD27A98E09BA8F304469991619
+30ACE441A97F2299752B58557A9DB7D6EC54238961C947F719234CE31C9DB9A3
 ```
 
 ## Ajuda e fontes
