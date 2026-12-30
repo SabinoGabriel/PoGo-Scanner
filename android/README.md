@@ -91,13 +91,13 @@ Use `pokemon_id` para relacionar as linhas das quatro exportações. No PvP, `pe
 
 Para restaurar, selecione **Importar coleção** e escolha o `colecao.csv` original. Registros com identificador já presente mantêm os dados do celular. Confira a quantidade importada e as linhas ignoradas. Preserve uma cópia sem edições antes de abrir em planilhas. O backup não inclui preferências. O arquivo `leitura.csv` do scanner Python tem outro formato.
 
-<a id="problemas"></a>
-### Datas da coleção na 0.4.8-A
+### Datas da coleção na 0.4.9-dev
 
-Antes de instalar, exporte seu CSV e guarde uma cópia. O banco passa para a versão 4. O CSV conserva `data_ms` para a última leitura e acrescenta `cadastro_ms` e `pego_em` (AAAA-MM-DD). Para registros antigos, o horário existente é a melhor aproximação disponível do cadastro. A data da captura fica vazia até ser lida no jogo. Leituras sem data preservam a informação já salva. Datas de captura conhecidas e diferentes impedem a união automática.
+Antes de instalar, exporte seu CSV e guarde uma cópia. A 0.4.9-dev mantém o banco da 0.4.8-A (versão 4). Se você vier da 0.4.7, a migração ocorre ao abrir a coleção. O CSV conserva `data_ms` para a última leitura e inclui `cadastro_ms` e `pego_em` (AAAA-MM-DD). Para registros antigos, o horário existente é a melhor aproximação disponível do cadastro. Leituras sem data preservam a informação já salva. Datas de captura conhecidas e diferentes impedem a união automática.
 
 Se duas formas diferentes coincidirem em PC, PS e IVs, use **É o mesmo** para corrigir o exemplar mostrado ou **É outro** para cadastrar um novo. A escolha vale somente para aquele exemplar.
 
+<a id="problemas"></a>
 ## Solução de problemas
 
 | Sintoma | O que conferir |
