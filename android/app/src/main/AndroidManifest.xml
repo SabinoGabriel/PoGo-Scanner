@@ -5,7 +5,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-    <application android:label="IV de bolso" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:icon="@drawable/mark">
+    <application android:label="IV de Bolso" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@style/PocketLight" android:icon="@drawable/mark">
         <!-- Keep the bundled OCR model local even with INTERNET enabled for updates. -->
         <service android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery">
             <meta-data android:name="backend:com.google.android.datatransport.cct.CctBackendFactory" tools:node="remove"/>
@@ -17,6 +17,8 @@
             </intent-filter>
         </activity>
         <activity android:name=".UpdatesActivity" android:exported="false"/>
+        <activity android:name=".BattleActivity" android:exported="false"/>
+        <activity android:name=".SettingsActivity" android:exported="false"/>
         <service android:name=".UpdateJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="true"/>
         <activity android:name=".HistoryActivity" android:exported="false"/>
         <activity android:name=".DexActivity" android:exported="false"/>

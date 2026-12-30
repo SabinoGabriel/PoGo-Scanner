@@ -24,6 +24,18 @@ class ScanService : Service() {
     private var reader:ImageReader? = null
     private var latest:Image? = null
     private var overlay:LinearLayout? = null
+    private val arc by lazy { ArcOverlay(this,wm) }
+    private var shownBars = emptyList<Int?>()
+    private var detectedAngle:Double? = null
+    private var measuredAngle:Double? = null
+    private var lastBars = emptyList<Int?>()
+    private var bubbleX = 25
+    private var holdReading = false
+    private var notice = false
+    private var band = false
+    private var details = false
+    private var cardArc = false
+    private var manualFields = false
     private lateinit var text:TextView
     private lateinit var buttons:LinearLayout
     private val ocr = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -33,7 +45,6 @@ class ScanService : Service() {
     private var waiting = false
     private var busy = false
     private var expanded = false
-    private var dragged = false // the open card was moved by hand
     private lateinit var app:App
 
     // Reading being shown
@@ -55,6 +66,7 @@ class ScanService : Service() {
     // Reading the moves: waits for the user to scroll the Pokemon's own screen
     private var movesFor:Scan? = null
     private var pendingMoves:Moves? = null
+    private var nextMoveCheck = 0L
     private var paused = false // a question is on the card: do not replace it
 
     // Automatic mode
@@ -75,6 +87,7 @@ class ScanService : Service() {
     override fun onBind(intent:Intent?) = null
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
         if (intent?.action == "stop" || !Settings.canDrawOverlays(this)) {
+            if (::app.isInitialized) app.capturing=false
             stopSelf()
             return START_NOT_STICKY
         }
@@ -108,6 +121,7 @@ class ScanService : Service() {
             display = p.createVirtualDisplay("Leitura",bounds.width(),bounds.height(),resources.displayMetrics.densityDpi,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,surface,null,handler)
             showButton()
+            app.capturing = true
             handler.post(tick)
         } catch (e:Exception) {
             Toast.makeText(this,"Não foi possível iniciar. Confira as permissões e tente de novo.",Toast.LENGTH_LONG).show()
@@ -124,7 +138,8 @@ class ScanService : Service() {
         text = label("IV",18,"#FFFFFF",true)
         buttons = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(text,LinearLayout.LayoutParams(-1,-2))
-        root.addView(buttons,LinearLayout.LayoutParams(-1,-2))
+        root.addView(ScrollView(this).apply { addView(buttons); isFillViewport=false },LinearLayout.LayoutParams(-1,0,1f))
+        root.addOnLayoutChangeListener { _,_,_,_,_,_,_,_,_ -> anchor() }
         overlay = root
         var x = 0f
         var y = 0f
@@ -140,8 +155,7 @@ class ScanService : Service() {
                     val dx = (e.rawX-x).toInt()
                     val dy = (e.rawY-y).toInt()
                     if (abs(dx)+abs(dy)>dp(8)) moved=true
-                    if (moved) {
-                        if (expanded) dragged=true
+                    if (moved && !expanded) {
                         params.x = (left+dx).coerceAtLeast(0)
                         params.y = (top+dy).coerceAtLeast(0)
                         wm.updateViewLayout(root,params)
@@ -149,7 +163,9 @@ class ScanService : Service() {
                 }
                 MotionEvent.ACTION_UP -> if (!moved) {
                     when {
-                        expanded -> { movesFor=null; paused=false; render(null) }
+                        notice -> { notice=false; showCard() }
+                        band && species != null -> { details = true; showCard() }
+                        expanded -> closePanel()
                         e.eventTime-e.downTime > 650 -> stopSelf()
                         !busy -> capture()
                     }
@@ -164,35 +180,111 @@ class ScanService : Service() {
     /** Sets the text and size; the caller adds the buttons. */
     private fun layout(message:String) {
         text.text=message
-        text.textSize=if (expanded) 14f else 18f
+        text.textSize=if (expanded) 15f else 18f
+        text.maxLines=if (band) 3 else 9
+        text.ellipsize=android.text.TextUtils.TruncateAt.END
+        text.minHeight=if (notice) dp(44) else 0
+        text.setTextColor(Color.parseColor(if (expanded && attention()) "#5F4410" else "#FFFFFF"))
         text.gravity=if (expanded) Gravity.START else Gravity.CENTER
         buttons.removeAllViews()
-        val pad=dp(if (expanded) 10 else 0)
+        val pad=dp(if (band) 5 else if (expanded) 10 else 0)
         overlay?.setPadding(pad,pad,pad,pad)
-        overlay?.background=block(if (expanded && attention()) "#8A4B08" else "#116959",if (expanded) 16 else 28)
+        overlay?.background=block(if (expanded && attention()) "#FCEFD2" else "#0E5A4C",if (expanded) 18 else 28)
         text.layoutParams=LinearLayout.LayoutParams(-1,if (expanded) -2 else dp(56))
-        params.width=dp(if (expanded) 320 else 56)
+        params.width=if (expanded) wm.currentWindowMetrics.bounds.width()-dp(20) else dp(56)
         params.height=if (expanded) -2 else dp(56)
     }
-    private fun render(message:String?) {
+    private fun closePanel() {
+        movesFor=null; paused=false; details=false; notice=false
+        render(null)
+    }
+
+    private fun arcState(level: Double):Pair<Double,ArcState> {
+        val maxLevel = app.arcMax
+        val expected = LevelArc.angle(app.dex,level,maxLevel)
+        val state = if (!app.arcVisible) ArcState.CALCULATED else if (level>maxLevel) ArcState.DIVERGENT else LevelArc.state(expected,detectedAngle)
+        return (if (state == ArcState.CONFIRMED) detectedAngle!! else expected) to state
+    }
+
+    private fun anchor() {
+        val root = overlay ?: return
+        if (!root.isAttachedToWindow || !expanded || root.height <= 0) return
+        val screen = wm.currentWindowMetrics
+        val size = screen.bounds
+        val status = screen.windowInsets.getInsets(WindowInsets.Type.systemBars()).top
+        val bound = size.height()*355/1000
+        if (band) {
+            val room = (bound-status).coerceAtLeast(dp(48))
+            val wanted = (bound-minOf(root.height,room)).coerceAtLeast(status)
+            if (params.y != wanted || root.height>room) {
+                params.y = wanted
+                if (root.height>room) params.height=room
+                wm.updateViewLayout(root,params)
+                val ticket=revision
+                root.postOnAnimation { if (revision == ticket && params.y == wanted) drawArc() }
+                return
+            }
+        }
+        drawArc()
+    }
+
+    private fun drawArc() {
+        val root = overlay ?: return
+        if (!cardArc || !root.isAttachedToWindow || root.alpha == 0f || !app.arcVisible) return
+        val level = identified()?.levels?.singleOrNull() ?: return
+        val size = wm.currentWindowMetrics.bounds
+        val w = reader?.width ?: return
+        val h = reader?.height ?: return
+        if (w>size.width() || w>=h || h>size.height()) return
+        val coords = IntArray(2)
+        root.getLocationOnScreen(coords)
+        val (angle,state) = arcState(level)
+        val y0 = minOf(size.height()-h,wm.currentWindowMetrics.windowInsets.getInsets(WindowInsets.Type.statusBars()).top)
+        arc.show(w,coords[1]-dp(2),(size.width()-w)/2,y0,angle,state,Report.num(level))
+    }
+
+    private fun render(message:String?, strip:Boolean=false, withArc:Boolean=false, editing:Boolean=false) {
         val v = overlay ?: return
         revision++
         busy=false
-        if (message != null && !expanded) {
-            bubbleY=params.y
-            params.y=minOf(params.y,wm.maximumWindowMetrics.bounds.height()*12/100)
-        } else if (message == null && expanded && !dragged) params.y=bubbleY
-        if (message == null) dragged=false
+        arc.hide()
+        band=strip
+        cardArc=withArc
+        if (manualFields && !editing) getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+            .hideSoftInputFromWindow(v.windowToken,0)
+        manualFields=editing
+        params.flags=if (editing) WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL else WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        if (strip) params.flags=params.flags or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        params.setFitInsetsTypes(if (strip) 0 else WindowInsets.Type.systemBars())
+        params.softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        if (message != null) {
+            if (!expanded) { bubbleY=params.y; bubbleX=params.x }
+            params.x=dp(10)
+            params.y=when {
+                strip -> (wm.currentWindowMetrics.bounds.height()*355/1000 - dp(if (notice) 54 else 96)).coerceAtLeast(0)
+                editing -> 0
+                else -> wm.currentWindowMetrics.bounds.height()*22/100
+            }
+        } else {
+            if (expanded) { params.y=bubbleY; params.x=bubbleX }
+            notice=false; details=false; holdReading=false
+        }
         expanded=message!=null
         v.alpha=1f
+        params.alpha=1f
         layout(message ?: "IV")
-        if (v.isAttachedToWindow) wm.updateViewLayout(v,params)
+        if (v.isAttachedToWindow) {
+            wm.updateViewLayout(v,params)
+            val token = revision
+            v.post { if (revision == token) anchor() }
+        }
     }
     private fun row(items:List<Pair<String,()->Unit>>) {
         val line = LinearLayout(this)
         for ((name,click) in items) line.addView(label(name,13,"#103D38",true).apply {
             gravity=Gravity.CENTER
             maxLines=2
+            minHeight=dp(44)
             setPadding(dp(4),dp(9),dp(4),dp(9))
             background=block("#DDF3EA",10)
             setOnClickListener { click() }
@@ -212,6 +304,11 @@ class ScanService : Service() {
     /** Starts a new reading: identify, optionally save, and show. */
     private fun present(reading:Raw, looksShadow:Boolean, save:Boolean) {
         val understood=app.dex.identify(reading)
+        details=false
+        notice=false
+        holdReading = !save
+        shownBars=lastBars
+        detectedAngle=measuredAngle
         found=understood
         raw=understood.raw
         shown=seen
@@ -225,10 +322,30 @@ class ScanService : Service() {
         compact=save
         species=understood.species
         options=understood.options
-        if (save) save()
-        showCard()
+        val r = understood.raw
+        if (species == null && r.complete && options.size > 1) {
+            val known = understood.onlySavedOption(app.store.candidates(r.cp!!,r.hp!!))
+            if (known != null) {
+                species = app.dex.byId[known.species]
+                val verified = identified()?.asScan(System.currentTimeMillis(),shadow)
+                saved = if (save && verified != null) known.refreshed(verified).also(app.store::update) else known
+                repeated = true
+                shadow = known.shadow
+                saveNote = "✓ Já salvo"
+            }
+        }
+        if (save && saved == null) save()
+        if (save && saved != null && older.isEmpty() && !paused) {
+            notice=true
+            val status = if (repeated) "Já salvo" else "Salvo"
+            val mismatch = identified()?.levels?.singleOrNull()?.let { arcState(it).second == ArcState.DIVERGENT } == true
+            val warning = if (mismatch) "\n  Nível divergente no arco · confira" else ""
+            render("  $status  ·  ${species?.label}  ${r.ivs?.percent}%   ›$warning",strip=true,withArc=true)
+            val ticket=revision
+            handler.postDelayed({ if (revision==ticket && notice) closePanel() },2000)
+        } else showCard()
     }
-    private fun attention() = raw?.complete != true || species == null || repeated || older.isNotEmpty()
+    private fun attention() = raw?.complete != true || species == null || older.isNotEmpty()
     private fun save(another:Boolean=false) {
         val scan = identified()?.asScan(System.currentTimeMillis(), shadow)
         if (scan == null) {
@@ -237,6 +354,8 @@ class ScanService : Service() {
         }
         if (!another) {
             val candidates = app.store.candidates(scan)
+            val dates = scan.dateConflicts(candidates)
+            if (dates.isNotEmpty()) { askDate(dates,scan); return }
             if (candidates.none { it.matches(scan) && it.species == scan.species }) {
                 val conflicts = candidates.filter { it.formConflict(scan, app.dex) }
                 if (conflicts.isNotEmpty()) {
@@ -249,8 +368,25 @@ class ScanService : Service() {
         saved=stored
         shadow=stored.shadow
         repeated=!new
-        older=if (new && !another) app.store.all().filter { it.grewInto(stored,app.dex) } else emptyList()
+        older=if (new && !another) app.store.growthCandidates(stored,app.dex) else emptyList()
         saveNote=if (older.isNotEmpty()) "✓ Salvo. É um destes, que cresceu?" else if (new) "✓ Salvo (${app.store.count()} na coleção)" else "✓ Já salvo"
+    }
+
+    private fun askDate(conflicts:List<Scan>, scan:Scan, index:Int=0) {
+        val old = conflicts[index]
+        fun date(s:Scan) = s.caught.orEmpty().split("-").reversed().joinToString("/")
+        paused=true
+        render("${app.report.title(old)} · PC ${old.cp} · PS ${old.hp} · IV ${old.ivs}\n" +
+            "Captura salva  ${date(old)}\nCaptura lida  ${date(scan)}\nÉ o mesmo? A data salva será mantida.",strip=true)
+        row(listOf("É o mesmo" to {
+            val kept = old.refreshed(scan)
+            app.store.update(kept)
+            saved=kept; shadow=kept.shadow; repeated=true; paused=false
+            saveNote="✓ Data salva mantida"
+            showCard()
+        }, "É outro" to { paused=false; save(another=true); showCard() }))
+        if (conflicts.size>1) row(listOf("Ver próximo" to { askDate(conflicts,scan,(index+1)%conflicts.size) }))
+        row(listOf("Cancelar" to { paused=false; saveNote="Não salvo"; showCard() }))
     }
 
     private fun askForm(conflicts:List<Scan>, scan:Scan, index:Int = 0) {
@@ -260,7 +396,7 @@ class ScanService : Service() {
         paused = true
         render("Li ${target.label}. Já existe ${app.report.title(old)} com PC ${old.cp}, PS ${old.hp} e IV ${old.ivs}." +
             "\nCadastro #${old.id} · ${index + 1} de ${conflicts.size}" +
-            if (old.moves != null && fixed.moves == null) "\nAo corrigir, os golpes incompatíveis serão removidos." else "")
+            if (old.moves != null && fixed.moves == null) "\nAo corrigir, os golpes incompatíveis serão removidos." else "",strip=true)
         row(listOf("É o mesmo" to {
             app.store.update(fixed)
             saved = fixed
@@ -283,7 +419,7 @@ class ScanService : Service() {
         val forms = app.dex.compatibleForms(current, r)
         val fits = forms + app.dex.all.filter { !it.mega && it.dex != current.dex && app.dex.fit(it,r.cp!!,r.hp!!,r.ivs!!).isNotEmpty() }
         paused = true
-        render("Corrigir ${current.label}\nEscolha uma espécie compatível com PC, PS e IV.")
+        render("Corrigir ${current.label}\nEscolha uma espécie compatível com PC, PS e IV.",strip=true)
         fits.drop(page*6).take(6).forEach { sp ->
             val types = sp.types.joinToString("/") { Report.TYPES[it] ?: it }
             row(listOf("${sp.label} · $types" to { choose(sp) }))
@@ -339,47 +475,146 @@ class ScanService : Service() {
         fix.hp != r.hp -> "PS é ${fix.hp}"
         else -> "IV é ${fix.ivs}"
     }
+    private fun diagnostic(): String {
+        val values = shownBars
+        val fields = listOf("Ataque","Defesa","PS").mapIndexed { i,k -> "$k ${values.getOrNull(i) ?: "?"}" }
+        return fields.joinToString("   ·   ") + if (values.size == 3) "" else "\nNão identifiquei três barras alinhadas."
+    }
     private fun showTranscript() {
         paused=true
-        val lines = Appraisal.transcript(shown)
-        render("Texto lido na tela, com a altura de cada linha")
-        val body = label(lines.ifEmpty { "Nenhum texto" },11,"#103D38").apply { background=block("#DDF3EA",10); setPadding(dp(8),dp(8),dp(8),dp(8)) }
+        val lines = diagnostic() + "\n\n" + Appraisal.transcript(shown)
+        render("Barras e texto da última leitura")
+        val body = label(lines,13,"#103D38").apply { background=block("#DDF3EA",10); setPadding(dp(8),dp(8),dp(8),dp(8)) }
         val scroll = ScrollView(this).apply { addView(body); isScrollbarFadingEnabled=false }
         buttons.addView(scroll,LinearLayout.LayoutParams(-1,wm.maximumWindowMetrics.bounds.height()*40/100))
         row(listOf("Copiar texto" to { app.copy(lines); toast("Copiado") }, "Voltar" to { paused=false; showCard() }))
     }
+
+    /** Explicit user input only. Never trust the nickname or infer a missing IV. */
+    private fun manualEntry() {
+        val original = raw ?: return
+        paused=true
+        render("Corrigir leitura · confira no jogo\n${diagnostic()}",editing=true)
+        val roster = app.dex.all.filterNot { it.mega }
+        val suggested = found?.likely ?: app.dex.find(original.clues.told ?: original.name.orEmpty()).singleOrNull()
+        val name = AutoCompleteTextView(this).apply {
+            hint="Espécie ou forma"
+            setTextColor(Color.parseColor("#10231F"))
+            setHintTextColor(Color.parseColor("#4E635D"))
+            background=block("#FFFFFF",10)
+            threshold=1
+            minHeight=dp(48)
+            setPadding(dp(10),0,dp(10),0)
+            contentDescription="Espécie ou forma"
+            isSingleLine=true
+            imeOptions=android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
+            setAdapter(ArrayAdapter(this@ScanService,android.R.layout.simple_dropdown_item_1line,roster.map { it.label }))
+            setText(suggested?.label ?: original.clues.told ?: "",false)
+        }
+        buttons.addView(name)
+        fun inputs(labels:List<String>, values:List<Int?>): List<EditText> {
+            val line = LinearLayout(this)
+            buttons.addView(line)
+            return labels.mapIndexed { index,title ->
+                val col = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
+                line.addView(col,LinearLayout.LayoutParams(0,-2,1f).apply { setMargins(dp(2),dp(5),dp(2),0) })
+                col.addView(label(title,14,"#10231F",true).apply { gravity=Gravity.CENTER })
+                EditText(this).apply {
+                    inputType=android.text.InputType.TYPE_CLASS_NUMBER
+                    imeOptions=android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                    setTextColor(Color.parseColor("#10231F"))
+                    background=block("#FFFFFF",10)
+                    minHeight=dp(44)
+                    gravity=Gravity.CENTER
+                    contentDescription=title
+                    setText(values.getOrNull(index)?.toString().orEmpty())
+                    col.addView(this)
+                }
+            }
+        }
+        val fields = inputs(listOf("PC","PS máximo"),listOf(original.cp,original.hp)) +
+            inputs(listOf("Ataque","Defesa","PS (IV)"),shownBars)
+        val help = label("",14,"#5F4410",true)
+        buttons.addView(help)
+        row(listOf("Conferir" to {
+            val q = Dex.normalize(name.text.toString())
+            val target = roster.singleOrNull { Dex.normalize(it.label)==q }
+            val checked = target?.let { app.dex.manualReading(original,it,fields.map { f -> f.text.toString().toIntOrNull() }) }
+            if (target == null) help.text="Selecione uma espécie e sua forma."
+            else if (checked == null) help.text="Confira os cinco valores. Os IVs vão de 0 a 15 e os números precisam combinar."
+            else {
+                raw=checked.raw; found=checked; species=target; options=emptyList()
+                saveNote="Confira e toque em Salvar"
+                saved=null; repeated=false; older=emptyList()
+                compact=false; details=true; paused=false
+                showCard()
+            }
+        }, "Cancelar" to { paused=false; showCard() }))
+    }
+
+    private fun changeShadow() {
+        shadow=!shadow
+        saved?.let { saved=it.copy(shadow=shadow).also(app.store::update) }
+        showCard()
+    }
+
     private fun showCard() {
         if (paused) return
+        notice=false
         val r = raw ?: return
         val found = identified() ?: return
-        render(app.report.card(r,found,shadow,compact) + if (saveNote.isEmpty()) "" else "\n$saveNote")
-        if (found.species == null) options.take(8).chunked(2).forEach { pair ->
-            row(pair.map { s -> (s.form.takeIf { it.isNotEmpty() && options.all { o -> o.dex == s.dex } } ?: s.label) to { choose(s) } })
+        val current = found.species
+        if (current == null) {
+            val issue = if (options.isNotEmpty() && r.complete) "Escolha a espécie ou forma" else
+                found.problem?.replaceFirstChar { it.uppercase() } ?: "Leitura incompleta"
+            val bars = if (r.ivs == null) "\n${diagnostic()}" else ""
+            render("${r.name ?: "Sem nome"}   ·   PC ${r.cp ?: "?"}   ·   PS ${r.hp ?: "?"}\n$issue$bars",strip=true)
+            options.take(8).chunked(2).forEach { pair ->
+                row(pair.map { s -> (s.form.takeIf { it.isNotEmpty() && options.all { o -> o.dex == s.dex } } ?: s.label) to { choose(s) } })
+            }
+            found.fixes.chunked(3).forEach { list -> row(list.map { fix -> fixLabel(fix,r) to { correct(fix) } }) }
+            row(listOf("Ler de novo" to { capture() }, "Corrigir" to ::manualEntry))
+            row(listOf("Ver texto lido" to ::showTranscript, "Fechar" to ::closePanel))
+            return
         }
-        if (found.species == null) found.fixes.takeIf { it.isNotEmpty() }?.let { list -> row(list.map { fix -> fixLabel(fix,r) to { correct(fix) } }) }
+        val iv = r.ivs ?: return
+        val level = found.levels.firstOrNull() ?: return
+        val state = if (found.levels.size == 1) arcState(level).second else ArcState.CALCULATED
+        val best = app.advisor.bestPvp(current,iv,level,shadow)?.takeIf { it.third.position <= PvpNames.lastPosition(app.nameMinimum) }
+        val pvp = best?.let { (sp,l,rank) -> "${PvpNames.marker(l,app.circledLeague)} ${sp.label} ${rank.betterThan}% · ${rank.position}º" }
+            ?: "Sem destaque no PvP"
+        val title = "${iv.percent}%   ${current.label}" + if (shadow) "   ★ Sombroso" else ""
+        val levelText = found.levels.joinToString(" ou ") { Report.num(it) }
+        val warning = if (state == ArcState.DIVERGENT) " · arco divergente" else ""
+        val more = if (details) {
+            val ranks = Planner(app.calc,Scan(0,0,current.name,current.id,r.cp!!,r.hp!!,iv,level,shadow)).meta()
+                .filter { it.rank.position <= PvpNames.lastPosition(app.nameMinimum) }.take(3)
+                .joinToString("\n") { "${it.league.short}  ${it.stage.species.label}  ${it.rank.betterThan}%  ·  ${it.rank.position}º" }
+            val savedMoves = saved?.moves?.let { "\n${app.report.moves(it)}" }.orEmpty()
+            "\nPC ${r.cp}  ·  PS ${r.hp}  ·  IV $iv\nNível $levelText · ${state.label}\n${ranks.ifEmpty { pvp }}$savedMoves"
+        } else "\n$pvp$warning"
+        val note = if (saveNote.isEmpty()) "" else "\n$saveNote"
+        render(title+more+note,strip=!details,withArc=found.levels.size==1)
+        val copy = "Copiar" to { chooseNickname(current,iv,level) }
+        val dark = (if (shadow) "✓ Sombroso" else "Sombroso") to ::changeShadow
+        val store = "Salvar" to { save(); showCard() }
+        if (!details) {
+            row(listOf(copy, if (saved == null) store else dark, "Detalhes" to { details=true; showCard() }, "Fechar" to ::closePanel))
+            if (repeated) row(listOf("Corrigir" to { correction() }, "É outro" to ::anotherRecord))
+        } else {
+            row(listOf(copy,dark,if (saved == null) store else "Ler golpes" to ::waitForMoves))
+            val actions = mutableListOf<Pair<String,()->Unit>>("Corrigir" to { correction() }, "Ver texto lido" to ::showTranscript)
+            if (repeated) actions += "É outro" to ::anotherRecord
+            row(actions)
+            row(listOf("Recolher" to { details=false; showCard() }, "Fechar" to ::closePanel))
+        }
         older.take(3).forEach { old -> row(listOf("Comparar com ${app.report.title(old)} PC ${old.cp}" to { confirmGrowth(old) })) }
-        val actions = mutableListOf<Pair<String,()->Unit>>()
-        found.species?.let { s -> actions += "Copiar nome" to {
-            chooseNickname(s, r.ivs!!, found.levels.first())
-        } }
-        if (found.species != null) actions += "Corrigir" to { correction() }
-        if (found.species != null && saved == null) actions += "Salvar" to { save(); showCard() }
-        if (repeated) actions += "É outro" to {
-            shadow=readShadow
-            save(another=true)
-            showCard()
-        }
-        if (compact) actions += "Mais" to { compact=false; showCard() }
-        else if (r.complete) actions += (if (shadow) "✓ Sombroso" else "Sombroso") to {
-            shadow=!shadow
-            saved?.let { saved=it.copy(shadow=shadow).also(app.store::update) }
-            showCard()
-        }
-        if (!compact && saved != null && found.species != null) actions += "Ler golpes" to { waitForMoves() }
-        if (!compact || found.species == null) actions += "Ver texto lido" to { showTranscript() }
-        if (found.species == null) actions += "Ler de novo" to { capture() }
-        actions += "Fechar" to { render(null) }
-        actions.chunked(3).forEach(::row)
+    }
+
+    private fun anotherRecord() {
+        shadow=readShadow
+        save(another=true)
+        showCard()
     }
     private fun chooseNickname(s: Species, ivs: Ivs, level: Double) {
         val choices = app.nameChoices(s, ivs, level, shadow)
@@ -410,7 +645,11 @@ class ScanService : Service() {
         list.measure(View.MeasureSpec.makeMeasureSpec(dp(300), View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         buttons.addView(scroll, LinearLayout.LayoutParams(-1, minOf(maxHeight, list.measuredHeight)))
-        row(listOf("Voltar" to { paused = false; showCard() }))
+        row(listOf("Mudar modelo" to {
+            closePanel()
+            startActivity(Intent(this,MainActivity::class.java).putExtra("edit_names",true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        }, "Voltar" to { paused = false; showCard() }))
     }
 
     private fun confirmGrowth(old:Scan) {
@@ -429,8 +668,9 @@ class ScanService : Service() {
     }
     private fun waitForMoves() {
         movesFor=saved
+        nextMoveCheck=SystemClock.elapsedRealtime()+1000
         pendingMoves=null
-        render("Golpes de ${species?.label}\nFeche a avaliação deste Pokémon e role a tela até os golpes aparecerem.")
+        render("Golpes de ${species?.label}\nFeche a avaliação deste Pokémon e role a tela até os golpes aparecerem.",strip=true)
         row(listOf("Cancelar" to { movesFor=null; showCard() }))
     }
     /** The second charged move may be off the screen, unless the game offers to unlock it. */
@@ -452,10 +692,22 @@ class ScanService : Service() {
         showCard()
     }
     private fun lookForMoves(target:Scan) {
+        val time=SystemClock.elapsedRealtime()
+        if (time < nextMoveCheck) return
+        nextMoveCheck=time+1000
         val s = app.dex.byId[target.species]
         if (s == null) { movesFor=null; return }
-        val bitmap = grab() ?: return
+        val ticket=revision
         busy=true
+        hideForOcr()
+        handler.postDelayed({
+            if (ticket != revision || movesFor != target || overlay == null) return@postDelayed
+            val bitmap = grab()
+            restoreAfterOcr()
+            if (bitmap == null) busy=false else readMovesFrame(target,s,bitmap)
+        },100)
+    }
+    private fun readMovesFrame(target: Scan, s: Species, bitmap: Bitmap) {
         val height = bitmap.height
         ocr.process(InputImage.fromBitmap(bitmap,0)).addOnSuccessListener { result ->
             busy=false
@@ -485,11 +737,31 @@ class ScanService : Service() {
             render("Sem imagem. Volte ao jogo e tente de novo.")
         }
     }
+    private fun hideForOcr() {
+        arc.hide()
+        overlay?.let { root ->
+            if (root.alpha==0f || !root.isAttachedToWindow) return
+            root.alpha=0f
+            params.alpha=0f
+            params.flags=params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            wm.updateViewLayout(root,params)
+        }
+    }
+    private fun restoreAfterOcr() {
+        val root=overlay ?: return
+        if (root.alpha > 0f || !root.isAttachedToWindow) return
+        root.alpha=1f
+        params.alpha=1f
+        params.flags=params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        wm.updateViewLayout(root,params)
+        drawArc()
+    }
     private fun capture() {
         revision++
         manualRetry.reset()
         busy=true
-        overlay?.alpha=0f
+        hideForOcr()
+        latest?.close(); latest=null
         handler.postDelayed({
             waiting=true
             handler.postDelayed(timeout,2500)
@@ -504,14 +776,17 @@ class ScanService : Service() {
             try { look() } catch (e:Exception) { busy=false }
         }
         private fun look() {
-            if (busy || waiting || paused || latest == null) return
+            if (busy || waiting || paused) return
+            if (latest == null) { restoreAfterOcr(); return }
             movesFor?.let { lookForMoves(it); return }
-            if (!app.auto) return
+            if (details || holdReading || !app.auto) return
             val bitmap = grab() ?: return
             if (bitmap.width >= bitmap.height) { bitmap.recycle(); return }
             val (pixels,h) = shrink(bitmap)
             val bars = Appraisal.bars(pixels,h)
             if (committed != null) swipe.see(bars)
+            // Never leave actions from the previous catch live across a swipe.
+            if (band && committed != null && (bars.size!=3 || swipe.swiped)) closePanel()
             if (bars.size != 3) {
                 automaticRetry.reset()
                 pendingRaw=null
@@ -532,12 +807,16 @@ class ScanService : Service() {
             }
             val steady = Appraisal.similar(now,lastSignature)
             lastSignature=now
-            val known = Appraisal.similar(now,doneSignature) && SystemClock.elapsedRealtime()-doneAt < (if (species == null) 1200 else 3000) && !swipe.swiped
-            if (!steady) { doneSignature=null; pendingRaw=null; equals=0 }
+            val known = Appraisal.similar(now,doneSignature) && !swipe.swiped &&
+                (species != null || SystemClock.elapsedRealtime()-doneAt < 1200 || expanded)
+            if (!steady) {
+                doneSignature=null; pendingRaw=null; equals=0
+                if (band && committed != null) closePanel()
+            }
             if (!steady || known) { bitmap.recycle(); return }
             busy=true
             val started = revision
-            recognize(bitmap,bars,own=true) { reading,looksShadow ->
+            recognizeAutomatic(bitmap,now) recognize@{ reading,looksShadow ->
                 if (started != revision) return@recognize
                 busy=false
                 if (paused || movesFor != null) return@recognize
@@ -559,6 +838,7 @@ class ScanService : Service() {
                         present(reading,looksShadow,save=true)
                     }
                 }
+                if (reading == null || outcome == committed) restoreAfterOcr()
                 pendingRaw=outcome
             }
         }
@@ -575,27 +855,55 @@ class ScanService : Service() {
         } finally { recent.recycle() }
     }
 
-    private fun recognize(bitmap:Bitmap, bars:List<Int?>, own:Boolean, done:(Raw?,Boolean)->Unit) {
-        // When the whole screen is shared, the card itself is in the picture: ignore its text.
-        val v = overlay
-        val card = if (own && expanded && v != null) Rect(params.x,params.y,params.x+v.width,params.y+v.height) else null
+    /** Never feed a visible card or arc to OCR. Keep the overlay hidden across
+     * consecutive readings, restoring it on a rejected frame or a quiet screen. */
+    private fun recognizeAutomatic(previous:Bitmap, signature:BooleanArray, done:(Raw?,Boolean)->Unit) {
+        val token=revision
+        val root=overlay ?: run { previous.recycle(); busy=false; return }
+        val wasVisible = root.alpha > 0f
+        hideForOcr()
+        fun consume(frame: Bitmap) {
+            if (frame.width >= frame.height) { frame.recycle(); done(null,false); return }
+            val (pixels,h)=shrink(frame)
+            val bars = Appraisal.bars(pixels,h)
+            if (bars.size != 3 || !Appraisal.similar(signature,Appraisal.signature(pixels,h,bars))) {
+                frame.recycle()
+                done(null,false)
+                return
+            }
+            measuredAngle=LevelArc.detect(pixels,h)
+            recognize(frame,bars,done)
+        }
+        if (!wasVisible) consume(previous) else {
+            previous.recycle()
+            handler.postDelayed({
+                if (token == revision && overlay != null) {
+                    val frame = grab()
+                    if (frame == null) done(null,false) else consume(frame)
+                }
+            },100)
+        }
+        // If the game stops producing images, never strand an invisible button.
+        handler.postDelayed({
+            if (revision == token && overlay != null && !busy && !waiting && root.alpha == 0f) {
+                restoreAfterOcr()
+            }
+        },1100)
+    }
+
+    private fun recognize(bitmap:Bitmap, bars:List<Int?>, done:(Raw?,Boolean)->Unit) {
         val height = bitmap.height
         val width = bitmap.width
         ocr.process(InputImage.fromBitmap(bitmap,0)).addOnSuccessListener { result ->
             if (overlay == null) return@addOnSuccessListener
             val lines=result.textBlocks.flatMap { it.lines }.mapNotNull { line ->
-                line.boundingBox?.takeIf { card == null || !isOwnText(line.text,it,card) }
-                    ?.let { Appraisal.Line(line.text,it.exactCenterY()/height,it.exactCenterX()/width) }
+                line.boundingBox?.let { Appraisal.Line(line.text,it.exactCenterY()/height,it.exactCenterX()/width) }
             }
+            lastBars=bars
             seen=lines
             done(Appraisal.parse(lines,bars),lines.any { Regex("purificar|purify",RegexOption.IGNORE_CASE).containsMatchIn(it.text) })
         }.addOnFailureListener { if (overlay != null) done(null,false) }
             .addOnCompleteListener { bitmap.recycle() }
-    }
-    /** Text of the card seen in the capture. Sharing only the game leaves the card out. */
-    private fun isOwnText(line:String, box:Rect, card:Rect):Boolean {
-        val mine = Dex.normalize(text.text.toString()+" Copiar nome Salvar Sombroso Fechar Mais É outro Ver texto lido")
-        return Rect.intersects(box,card) && Dex.normalize(line).let { it.length > 2 && it in mine }
     }
     private fun newReader(w:Int,h:Int):ImageReader {
         latest?.close()
@@ -657,9 +965,10 @@ class ScanService : Service() {
                 retryFrame=bitmap
                 return
             }
+            measuredAngle=LevelArc.detect(pixels,h)
             val signature = Appraisal.signature(pixels,h,bars)
             val started = revision
-            recognize(bitmap,bars,own=false) { reading,looksShadow ->
+            recognize(bitmap,bars) { reading,looksShadow ->
                 if (started != revision) return@recognize
                 if (reading?.ivs != null && !stillCurrent(signature)) {
                     render("A tela mudou. Toque para fechar e leia de novo.")
@@ -674,6 +983,8 @@ class ScanService : Service() {
         }
     }
     override fun onDestroy() {
+        if (::app.isInitialized) app.capturing=false
+        arc.hide()
         retryFrame?.recycle()
         handler.removeCallbacksAndMessages(null)
         overlay?.let { if (it.isAttachedToWindow) wm.removeView(it) }

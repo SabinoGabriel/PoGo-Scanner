@@ -16,7 +16,7 @@ private fun String?.displayDate() = this?.split("-")?.reversed()?.joinToString("
 private fun Activity.panel() = LinearLayout(this).apply {
     orientation = LinearLayout.VERTICAL
     setPadding(dp(16), dp(12), dp(16), dp(12))
-    setBackgroundColor(Color.parseColor("#F1F5F3"))
+    setBackgroundColor(pocketColor("#F1F5F3"))
 }
 
 private fun LinearLayout.info(value: String, big: Boolean = false) =
@@ -46,7 +46,7 @@ fun Activity.recordPanel(app: App, scan: Scan, highlights: List<String>, actions
     for ((title, action) in actions) body.button(title) { dialog.dismiss(); action() }.apply {
         if (title.startsWith("Excluir")) {
             background = block("#FCEFD2", 12)
-            setTextColor(Color.parseColor("#5F4410"))
+            setTextColor(pocketColor("#5F4410"))
         }
     }
     dialog.show()
@@ -126,6 +126,7 @@ private fun Activity.powerPanel(app: App, scan: Scan, id: String = scan.species,
     }
     controls(listOf("− 0,5" to { steps.progress = steps.progress - 1 }, "+ 0,5" to { steps.progress = steps.progress + 1 }))
     controls(listOf("1.500" to { cap(1500) }, "2.500" to { cap(2500) }, "Nível 50" to { steps.progress = steps.max }))
+    body.info("Os atalhos de PC usam o maior nível que ainda cabe na liga.")
     result.setPadding(dp(14),dp(14),dp(14),dp(14))
     result.background = block("#FFFFFF",16)
     body.addView(result)

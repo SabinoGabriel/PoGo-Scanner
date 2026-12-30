@@ -187,12 +187,23 @@ class Report(private val calc: Calc, private val advisor: Advisor) {
     private fun csv(header: String, rows: List<List<Any>>) =
         rows.joinToString("\r\n", "\uFEFF$header\r\n", "\r\n") { r -> r.joinToString(";") { if (it is Double) num(it) else Csv.quote("$it") } }
 
-    fun pvpCsv(all: List<Scan>) = csv("pokemon_id;pokemon;pc_atual;iv;nivel_atual;forma_final;liga;posicao_iv;percentual;nota_especie;nota_estimada;nivel_ideal;pc_ideal;poeira;doces;doces_gg;melhor_que_percentual",
-        all.flatMap { e -> dex.byId[e.species]?.let { dex.line(it) }.orEmpty().flatMap { t -> League.values().mapNotNull { l ->
-            calc.rank(t, e.ivs, l, e.level)?.let { r ->
+    fun pvpCsv(all: List<Scan>) = buildString { writePvpCsv(all, this) }
+
+    /** Group by base species so the 4096-product tables stay hot even on large collections. */
+    fun writePvpCsv(all: List<Scan>, out: Appendable) {
+        out.append("\uFEFFpokemon_id;pokemon;pc_atual;iv;nivel_atual;forma_final;liga;posicao_iv;percentual;nota_especie;nota_estimada;nivel_ideal;pc_ideal;poeira;doces;doces_gg;melhor_que_percentual\r\n")
+        for ((id, group) in all.groupBy { it.species }) {
+            val stages = dex.line(dex.byId[id] ?: continue)
+            for (e in group) for (t in stages) for (l in League.values()) {
+                val r = calc.rank(t, e.ivs, l, e.level) ?: continue
                 val c = calc.cost(e.level, r.level, e.shadow)
-                listOf(e.uid, title(e), e.cp, "${e.ivs}", e.level, t.label, l.title, r.position, r.percent, t.score(l, e.shadow), if (t.borrowedScore(l, e.shadow)) "sim" else "nao", r.level, r.cp, c.dust, c.candy, c.xl, r.betterThan)
-            } } } })
+                val row = listOf(e.uid, title(e), e.cp, e.ivs, e.level, t.label, l.title, r.position, r.percent,
+                    t.score(l, e.shadow), if (t.borrowedScore(l, e.shadow)) "sim" else "nao", r.level,
+                    r.cp, c.dust, c.candy, c.xl, r.betterThan)
+                row.joinTo(out, separator = ";", postfix = "\r\n") { if (it is Double) num(it) else Csv.quote(it.toString()) }
+            }
+        }
+    }
 
     /** [limit] per type; the position counts confirmed and estimated moves together. */
     fun raidCsv(all: List<Scan>, limit: Int = 20): String {

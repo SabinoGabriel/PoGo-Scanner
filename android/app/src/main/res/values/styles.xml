@@ -1,0 +1,16 @@
+<resources>
+    <style name="PocketLight" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#0E5A4C</item>
+        <item name="android:windowBackground">#F1F5F3</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+    <style name="PocketDark" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#8AE0BE</item>
+        <item name="android:windowBackground">#101B19</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>

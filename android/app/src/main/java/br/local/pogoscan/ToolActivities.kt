@@ -6,31 +6,70 @@ import android.widget.*
 
 private fun Activity.result(page: LinearLayout): TextView {
     val text = label("", 15, "#103D38").apply { setTextIsSelectable(true) }
-    page.addView(ScrollView(this).apply { addView(text) }, LinearLayout.LayoutParams(-1, 0, 1f))
+    text.background = block("#FFFFFF", 16)
+    text.setPadding(dp(14), dp(14), dp(14), dp(14))
+    text.text = "Escolha as opções para ver os resultados."
+    page.addView(text)
     return text
 }
 
-class DexActivity : Activity() {
+class BattleActivity : PocketActivity() {
+    override fun onCreate(saved: Bundle?) {
+        super.onCreate(saved)
+        val page = column("Batalhas")
+        with(page.group("PvP")) {
+            link("Montar time", "Três Pokémon da coleção com coberturas complementares.") { open(TeamActivity::class.java) }
+            link("Comparar por fase", "Abra um exemplar e escolha PvP por fase.") { open(HistoryActivity::class.java) }
+        }
+        with(page.group("REIDES")) {
+            link("Contra um chefe", "Escolha o chefe, clima e bônus de amizade.") { open(RaidActivity::class.java) }
+            link("Atacantes por tipo", "Consulte seus melhores atacantes para cada tipo.") { open(TypeActivity::class.java) }
+        }
+        page.caption("As recomendações usam o catálogo e a coleção deste aparelho. Confira os golpes antes de investir.")
+        showPage(page, Tab.BATTLES, scroll = true)
+    }
+}
+
+class DexActivity : PocketActivity() {
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
         val app = App.get(this)
         val page = column("Pokédex")
-        setContentView(page)
-        lateinit var text: TextView
-        lateinit var pick: Button
-        fun show(s: Species) { pick.text = s.label; text.text = app.report.species(s) }
-        pick = page.button("Escolher Pokémon") { chooseSpecies("Pokémon", app.dex.all, ::show) }
-        text = result(page)
-        chooseSpecies("Pokémon", app.dex.all, ::show)
+        val search = EditText(this).apply { hint = "Buscar por nome, forma ou número"; isSingleLine = true }
+        page.addView(search)
+        val list = ListView(this)
+        page.addView(list, LinearLayout.LayoutParams(-1,0,1f))
+        var shown = app.dex.all
+        fun refresh() {
+            val q = Dex.normalize(search.text.toString())
+            shown = app.dex.all.filter { dexMatches(it, q) }.sortedBy { it.dex }
+            list.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, shown.map {
+                "#${it.dex}   ${it.label}   ·   " + it.types.joinToString(" / ") { t -> Report.TYPES[t] ?: t }
+            })
+        }
+        search.onChange { refresh() }
+        list.setOnItemClickListener { _, _, i, _ ->
+            val sp = shown[i]
+            background({
+                val memberIds = app.dex.all.filter { it.family == sp.family }.map { it.id }.toSet()
+                app.store.all().filter { it.species in memberIds }.sortedByDescending { it.ivs.percent }
+            }) { members ->
+                val owned = members.take(6).joinToString("\n") { "${app.report.title(it)} · ${it.ivs.percent}% · PC ${it.cp}" }
+                val summary = "Na coleção · ${members.size} da família\n" + owned.ifEmpty { "Nenhum exemplar cadastrado." }
+                message(sp.label, summary + "\n\n" + app.report.species(sp))
+            }
+        }
+        showPage(page, Tab.DEX)
+        refresh()
     }
 }
 
-class RaidActivity : Activity() {
+class RaidActivity : PocketActivity() {
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
         val app = App.get(this)
         val page = column("Reides")
-        setContentView(page)
+        showPage(page, Tab.BATTLES, scroll = true)
         var boss: Species? = null
         lateinit var pick: Button
         pick = page.button("Escolher chefe") { chooseSpecies("Chefe", app.dex.all) { boss = it; pick.text = "Chefe: ${it.label}" } }
@@ -63,12 +102,12 @@ private fun Activity.copySearch(app: App, team: List<Scan>) {
     toast("Copiado. Cole na busca do jogo e confira: pode aparecer algum a mais.")
 }
 
-class TypeActivity : Activity() {
+class TypeActivity : PocketActivity() {
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
         val app = App.get(this)
         val page = column("Atacantes por tipo")
-        setContentView(page)
+        showPage(page, Tab.BATTLES, scroll = true)
         val types = page.spinner(app.dex.typeNames.map { Report.TYPES[it] ?: it })
         val modes = page.spinner(RaidMode.values().map { it.title })
         var team = emptyList<Scan>()
@@ -87,14 +126,14 @@ class TypeActivity : Activity() {
     }
 }
 
-class TeamActivity : Activity() {
+class TeamActivity : PocketActivity() {
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
         val app = App.get(this)
         val page = column("Montar time PvP")
-        setContentView(page)
+        showPage(page, Tab.BATTLES, scroll = true)
         val leagues = page.spinner(League.values().map { it.title })
-        val evolve = Switch(this).apply { text = "Considerar evoluções"; textSize = 16f; isChecked = true }
+        val evolve = Switch(this).apply { minHeight = dp(48); text = "Considerar evoluções"; textSize = 16f; isChecked = true }
         page.addView(evolve)
         var trio = emptyList<Scan>()
         lateinit var text: TextView

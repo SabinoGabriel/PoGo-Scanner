@@ -1,0 +1,43 @@
+name: Verificar IV de Bolso
+
+on:
+  push:
+    branches: [main, develop]
+    paths: ['android/**', '.github/workflows/android.yml']
+  pull_request:
+    branches: [main, develop]
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Testar e compilar com o catálogo incluído
+        run: gradle -p android :app:testDebugUnitTest :app:assembleDebug --no-daemon --stacktrace
+      - name: Guardar relatórios de testes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testes-android
+          path: android/app/build/reports/tests/testDebugUnitTest/
+          retention-days: 7
+          if-no-files-found: warn

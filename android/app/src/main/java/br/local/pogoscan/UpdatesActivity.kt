@@ -12,7 +12,7 @@ import android.widget.*
 import java.text.DateFormat
 import java.util.Date
 
-class UpdatesActivity : Activity() {
+class UpdatesActivity : PocketActivity() {
     private val updates by lazy { App.get(this).updates }
     private lateinit var titleLine: TextView
     private lateinit var detail: TextView
@@ -26,10 +26,7 @@ class UpdatesActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val page = column("Catálogo e atualizações")
-        setContentView(ScrollView(this).apply {
-            setBackgroundColor(Color.parseColor("#F0F6F2"))
-            addView(page)
-        })
+        showPage(page, null, scroll = true)
         fun card(title: String) = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = block("#FFFFFF", 18)
@@ -51,7 +48,7 @@ class UpdatesActivity : Activity() {
                 text = "Verificar diariamente"
                 textSize = 16f
                 minHeight = dp(52)
-                setTextColor(Color.parseColor("#103D38"))
+                setTextColor(pocketColor("#103D38"))
                 isChecked = updates.automatic
                 setOnCheckedChangeListener { _, enabled ->
                     updates.schedule(enabled)

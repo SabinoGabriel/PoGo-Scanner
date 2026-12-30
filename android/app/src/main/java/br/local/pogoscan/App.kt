@@ -12,6 +12,22 @@ class App private constructor(private val context: Context) {
     val store = Store.get(context)
     private val prefs = context.getSharedPreferences("opcoes", Context.MODE_PRIVATE)
 
+    @Volatile var capturing = false
+        set(value) {
+            field = value
+            captureListener?.invoke(value)
+        }
+    var captureListener: ((Boolean) -> Unit)? = null
+    var appearance: Appearance
+        get() = Appearance.from(prefs.getString("appearance", null))
+        set(value) = prefs.edit().putString("appearance", value.name).apply()
+    var arcVisible: Boolean
+        get() = prefs.getBoolean("arc_visible", true)
+        set(value) = prefs.edit().putBoolean("arc_visible", value).apply()
+    var arcMax: Int
+        get() = prefs.getInt("arc_max_level", 50).coerceIn(10, 50)
+        set(value) = prefs.edit().putInt("arc_max_level", value.coerceIn(10, 50)).apply()
+
     var auto: Boolean
         get() = prefs.getBoolean("auto", true)
         set(v) = prefs.edit().putBoolean("auto", v).apply()

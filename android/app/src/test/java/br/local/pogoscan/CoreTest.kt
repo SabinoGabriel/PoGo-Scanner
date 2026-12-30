@@ -174,7 +174,7 @@ class CoreTest {
     }
 
     @Test fun databaseUpgradeKeepsNineHundredRecords() {
-        for (from in 1..3) DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
+        for (from in 1..4) DriverManager.getConnection("jdbc:sqlite::memory:").use { db ->
             fun run(sql: String, vararg args: Any) { db.prepareStatement(sql).use { p -> args.forEachIndexed { i, a -> p.setObject(i + 1, a) }; p.executeUpdate() } }
             fun <T> rows(sql: String, read: (java.sql.ResultSet) -> T) = db.createStatement().use { st ->
                 st.executeQuery(sql).use { r -> generateSequence { if (r.next()) read(r) else null }.toList() } }
@@ -187,12 +187,17 @@ class CoreTest {
             // The last two are identical on purpose
             for (i in 1..900) { val n = minOf(i, 899); run("INSERT INTO scans(id,time,name,species,cp,hp,a,d,s,level,shadow) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                 i, 1000L + n, "nome$i", "eevee", 100 + n, 50, n % 16, 2, 3, 20.5, i % 2) }
-            if (from == 3) {
+            if (from >= 3) {
                 run("ALTER TABLE scans ADD COLUMN fast TEXT NOT NULL DEFAULT ''")
                 run("ALTER TABLE scans ADD COLUMN charged TEXT NOT NULL DEFAULT ''")
                 run("ALTER TABLE scans ADD COLUMN uid TEXT NOT NULL DEFAULT ''")
                 run("UPDATE scans SET uid='original-' || id")
                 run("CREATE UNIQUE INDEX scans_uid ON scans(uid)")
+            }
+            if (from == 4) {
+                run("ALTER TABLE scans ADD COLUMN created_at INTEGER NOT NULL DEFAULT 0")
+                run("ALTER TABLE scans ADD COLUMN caught TEXT NOT NULL DEFAULT ''")
+                run("UPDATE scans SET created_at=time-100, caught='2025-01-01'")
             }
             if (from >= 2) run("UPDATE scans SET fast='TACKLE', charged='DIG,SWIFT'")
             val before = rows("SELECT id,time,name,species,cp,hp,a,d,s,level,shadow FROM scans ORDER BY id") { r -> (1..11).map { r.getString(it) } }
@@ -203,9 +208,19 @@ class CoreTest {
             assertEquals(before, rows("SELECT id,time,name,species,cp,hp,a,d,s,level,shadow FROM scans ORDER BY id") { r -> (1..11).map { r.getString(it) } })
             val uids = rows("SELECT uid FROM scans ORDER BY id") { it.getString(1) }
             assertEquals(900, uids.toSet().size)
-            if (from == 3) assertEquals((1..900).map { "original-$it" }, uids)
+            if (from >= 3) assertEquals((1..900).map { "original-$it" }, uids)
             else assertEquals(Schema.legacyUid(1001, 101, 50, Ivs(1, 2, 3)), uids[0])
-            assertEquals(900, rows("SELECT id FROM scans WHERE created_at=time AND caught=''") { it.getInt(1) }.size)
+            val dates = if (from == 4) "created_at=time-100 AND caught='2025-01-01'" else "created_at=time AND caught=''"
+            assertEquals(900, rows("SELECT id FROM scans WHERE pinned=0 AND trashed_at=0 AND $dates") { it.getInt(1) }.size)
+            run("UPDATE scans SET time=time+1 WHERE id=1")
+            assertTrue(rows("SELECT uid FROM scan_history") { it.getString(1) }.isEmpty())
+            run("UPDATE scans SET cp=500 WHERE id=1")
+            run("UPDATE scans SET trashed_at=123 WHERE id=1")
+            assertEquals(899, rows("SELECT id FROM scans WHERE trashed_at=0") { it.getInt(1) }.size)
+            run("UPDATE scans SET trashed_at=0 WHERE id=1")
+            assertEquals(listOf(101,500,500), rows("SELECT cp FROM scan_history ORDER BY rowid") { it.getInt(1) })
+            assertEquals(listOf(uids.first()), rows("SELECT DISTINCT uid FROM scan_history") { it.getString(1) })
+            assertEquals(uids, rows("SELECT uid FROM scans WHERE trashed_at=0 ORDER BY id") { it.getString(1) })
             assertEquals(listOf("eevee"), rows("SELECT species FROM aliases") { it.getString(1) })
             if (from >= 2) assertEquals(900, rows("SELECT id FROM scans WHERE charged='DIG,SWIFT'") { it.getInt(1) }.size)
             // Same column order as a new database: the app reads columns by position

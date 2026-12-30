@@ -7,7 +7,8 @@ import android.view.ViewGroup
 import android.widget.*
 
 class RecordAdapter(private val ctx: Context, rows: List<Scan>, private val stars: Map<Long,List<String>>,
-                    private val title: (Scan) -> String) : ArrayAdapter<Scan>(ctx, 0, rows) {
+                    private val title: (Scan) -> String, private val selected: Set<Long> = emptySet(),
+                    private val recommendations: Map<Long, Advice>? = null) : ArrayAdapter<Scan>(ctx, 0, rows) {
     private inner class Row : LinearLayout(ctx) {
         val badge = ctx.label("",16,"#0E5A4C",true)
         val name = ctx.label("",16,"#10231F",true)
@@ -34,10 +35,11 @@ class RecordAdapter(private val ctx: Context, rows: List<Scan>, private val star
         val row = convertView as? Row ?: Row()
         val s = getItem(position)!!
         val label = title(s)
-        row.badge.text = label.take(2)
-        row.name.text = label
+        row.badge.text = if (s.id in selected) "✓" else label.take(2)
+        row.badge.contentDescription = if (s.id in selected) "Selecionado" else null
+        row.name.text = if (s.pinned) "$label · protegido" else label
         row.detail.text = "PC ${s.cp} · PS ${s.hp} · ${s.ivs}"
-        row.note.text = stars[s.id].orEmpty().joinToString(" · ")
+        row.note.text = recommendations?.get(s.id)?.reason ?: stars[s.id].orEmpty().joinToString(" · ")
         row.note.visibility = if (row.note.text.isEmpty()) View.GONE else View.VISIBLE
         row.iv.text = "${s.ivs.percent}%"
         return row

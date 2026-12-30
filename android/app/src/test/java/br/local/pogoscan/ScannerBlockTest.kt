@@ -64,7 +64,12 @@ class ScannerBlockTest {
         assertEquals(scan.time, restored.createdAt)
         assertNull(restored.caught)
         assertEquals(scan.uid, restored.uid)
-        assertEquals(1, Csv.read(csv.replace("2024-02-29", "2024-02-31"), dex).second)
+        for (value in listOf("2024-02-31", "29/02/2023", "inválida")) {
+            val (rows, ignored) = Csv.read(csv.replace("2024-02-29", value), dex)
+            assertEquals(0, ignored)
+            assertEquals(scan.copy(id = 0, caught = null), rows.single())
+        }
+        assertEquals(scan.copy(id = 0), Csv.read(csv.replace("2024-02-29", "29/02/2024"), dex).first.single())
     }
 
     @Test fun onlyQualifiedStagesAndOneTapFallback() {

@@ -72,7 +72,14 @@ class Calc(val dex: Dex, var minScore: Int = 80) {
             }
         }
         val mine = product(s, iv, row)
-        return PvpRank(1 + sorted.count { it > mine + 1e-6 }, row.level, dex.cp(s, iv, row.cpm), mine * 100 / sorted.last())
+        // Upper bound: tied combinations share their position, including floating-point noise.
+        var low = 0
+        var high = sorted.size
+        while (low < high) {
+            val mid = (low + high) ushr 1
+            if (sorted[mid] <= mine + 1e-6) low = mid + 1 else high = mid
+        }
+        return PvpRank(1 + sorted.size - low, row.level, dex.cp(s, iv, row.cpm), mine * 100 / sorted.last())
     }
 
     /**
@@ -188,8 +195,12 @@ class Calc(val dex: Dex, var minScore: Int = 80) {
     fun team(entries: List<Scan>, league: League, evolve: Boolean = true): List<Pair<Scan, Species>> {
         val pool = entries.flatMap { e ->
             val base = dex.byId[e.species] ?: return@flatMap emptyList()
-            (if (evolve) dex.line(base) else listOf(base)).filter { it.score(league, e.shadow) > 0 && rank(it, e.ivs, league, e.level) != null }
-                .map { Triple(e, it, it.score(league, e.shadow) + rank(it, e.ivs, league, e.level)!!.percent / 10) }
+            (if (evolve) dex.line(base) else listOf(base)).mapNotNull { species ->
+                val score = species.score(league, e.shadow)
+                if (score <= 0) return@mapNotNull null
+                val result = rank(species, e.ivs, league, e.level) ?: return@mapNotNull null
+                Triple(e, species, score + result.percent / 10)
+            }
         }.sortedByDescending { it.third }
             // Two of each species: the best one may be needed in another role, such as two Eevees that evolve differently.
             .groupBy { it.second.id }.values.take(30).flatMap { it.take(2) }

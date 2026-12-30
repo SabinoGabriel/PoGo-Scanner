@@ -3,23 +3,21 @@ package br.local.pogoscan
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowInsets
 import android.widget.*
 
 fun Context.dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 fun Context.block(color: String, radius: Int) = GradientDrawable().apply {
-    setColor(Color.parseColor(color))
+    setColor(pocketColor(color))
     cornerRadius = dp(radius).toFloat()
 }
 fun Context.label(str: String, size: Int, color: String, bold: Boolean = false) = TextView(this).apply {
     text = str
     textSize = size.toFloat()
-    setTextColor(Color.parseColor(color))
+    setTextColor(pocketColor(color))
     if (bold) setTypeface(Typeface.DEFAULT_BOLD)
     setLineSpacing(dp(3).toFloat(), 1f)
 }
@@ -36,7 +34,12 @@ fun Activity.editNames(app: App, onClose: () -> Unit = {}) {
     val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), 0, dp(20), 0) }
     fun title(s: String) = box.addView(label(s, 16, "#103D38", true).apply { setPadding(0, dp(14), 0, 0) })
     fun note(s: String) = box.addView(label(s, 13, "#103D38"))
-    fun preview() = label("", 15, "#116959", true).also { box.addView(it) }
+    fun preview() = label("", 16, "#0E5A4C", true).also {
+        it.background = block("#E3EFEA", 12)
+        it.setPadding(dp(12),dp(10),dp(12),dp(10))
+        it.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        box.addView(it, LinearLayout.LayoutParams(-1,-2))
+    }
     fun field(models: List<Pair<String, String>>, value: String): EditText {
         val field = EditText(this).apply { setText(value); isSingleLine = true }
         var picker: Spinner? = null
@@ -79,7 +82,8 @@ fun Activity.editNames(app: App, onClose: () -> Unit = {}) {
                 chip.text = (if (active) "− " else "+ ") + caption
                 chip.contentDescription = (if (active) "Remover " else "Adicionar ") + caption
                 chip.background = block(if (active) "#0E5A4C" else "#E3EFEA",12)
-                chip.setTextColor(Color.parseColor(if (active) "#FFFFFF" else "#0E5A4C"))
+                chip.setTextColor(pocketColor(if (active) "#FFFFFF" else "#0E5A4C"))
+                chip.isSelected = active
             }
         }
         field.onChange(::updateBlocks)
@@ -92,13 +96,15 @@ fun Activity.editNames(app: App, onClose: () -> Unit = {}) {
     val normal = field(listOf("Nome e IV pequeno" to "{nome}{iv^}", "Nome e IV" to "{nome}{iv}", "Forma e IV pequeno" to "{nome}{forma}{iv^}",
         "Ataque, defesa e PS" to "{nome}{adp}", "Sombroso, forma e IV" to "{nome}{s}{forma}{iv^}"), app.template)
     val normalPreview = preview()
+    normal.contentDescription = "Modelo de nome normal"
 
     title("Nome de PvP")
     note("Usa o nome da evolução em que o IV é bom.")
     val pvp = field(listOf("Nome, IV pequeno, liga e PvP" to PvpNames.DEFAULT, "Ataque, defesa, PS, liga, PvP e nome" to "{adp}{liga}{pvp}{nome}",
         "Nome, liga e PvP" to "{nome}{liga}{pvp}",
         "Nome, liga e PvP pequeno" to "{nome}{liga}{pvp^}", "Nome, liga e posição" to "{nome}{liga}{pos}"), app.pvpTemplate)
-    val circled = Switch(this).apply { text = "Liga em círculo: Ⓖ Ⓤ Ⓜ"; textSize = 15f; isChecked = app.circledLeague }
+    pvp.contentDescription = "Modelo de nome de PvP"
+    val circled = Switch(this).apply { text = "Liga em círculo: Ⓖ Ⓤ Ⓜ"; minHeight = dp(48); textSize = 15f; isChecked = app.circledLeague }
     box.addView(circled)
     val pvpPreview = preview()
 
@@ -145,25 +151,31 @@ fun minimumText(minimum: Int) = "Melhor que $minimum% das combinações (até a 
 fun Activity.column(title: String): LinearLayout {
     val column = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setBackgroundColor(Color.parseColor("#F0F6F2"))
-        setPadding(dp(18), dp(14), dp(18), dp(8))
-        setOnApplyWindowInsetsListener { v, insets ->
-            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
-            v.setPadding(dp(18), bars.top + dp(14), dp(18), bars.bottom + dp(8))
-            insets
-        }
+        setBackgroundColor(pocketColor("#F1F5F3"))
+        setPadding(dp(16), dp(12), dp(16), dp(6))
     }
-    column.addView(label(title, 24, "#103D38", true).apply { setPadding(0, 0, 0, dp(10)) })
+    val top = LinearLayout(this).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
+    top.addView(label(title, 24, "#10231F", true).apply { isAccessibilityHeading = true },
+        LinearLayout.LayoutParams(0,-2,1f))
+    if (this is MainActivity) top.addView(ImageButton(this).apply {
+        contentDescription = "Ajustes"
+        setImageResource(R.drawable.nav_settings)
+        setColorFilter(pocketColor("#0E5A4C"))
+        background = block("#E3EFEA",14)
+        setOnClickListener { open(SettingsActivity::class.java) }
+    }, LinearLayout.LayoutParams(dp(46), dp(46)))
+    column.addView(top, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = dp(12) })
     return column
 }
 fun ViewGroup.button(str: String, click: () -> Unit) = Button(context).apply {
     text = str
     isAllCaps = false
     textSize = 16f
-    setTextColor(Color.WHITE)
-    background = context.block("#116959", 16)
+    setTextColor(context.pocketColor("#FFFFFF"))
+    background = context.block("#0E5A4C", 12)
+    minHeight = context.dp(48)
     setOnClickListener { click() }
-    this@button.addView(this, LinearLayout.LayoutParams(-1, context.dp(52)).apply { bottomMargin = context.dp(10) })
+    this@button.addView(this, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = context.dp(8) })
 }
 fun ViewGroup.spinner(options: List<String>, changed: () -> Unit = {}) = Spinner(context).apply {
     adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, options)
@@ -195,7 +207,7 @@ fun Activity.chooseSpecies(title: String, options: List<Species>, chosen: (Speci
     var shown = options
     fun refresh() {
         val q = Dex.normalize(field.text.toString())
-        shown = options.filter { q in Dex.normalize(it.label) || q in Dex.normalize(it.english) || q == "${it.dex}" }
+        shown = options.filter { dexMatches(it, q) }
         list.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, shown.map { it.label })
     }
     field.addTextChangedListener(object : android.text.TextWatcher {

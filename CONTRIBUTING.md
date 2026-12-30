@@ -63,4 +63,12 @@ O APK local fica em `android/app/build/outputs/apk/debug/app-debug.apk`. Os rela
 
 ## Publicar uma versão de teste
 
+Trabalhe a partir de `develop`. O fluxo [Verificar IV de Bolso](.github/workflows/android.yml) executa os testes JVM e compila o APK nos envios e propostas de alteração que tocam o Android em `develop` ou `main`. Os relatórios ficam disponíveis por sete dias. A compilação do servidor usa uma chave temporária e não é distribuída.
+
+Para testar pelo ramo, salve o APK local assinado com nome versionado em `android/`, confira o certificado contra o APK anterior e faça o commit do binário. Em outro commit, aponte o README para o primeiro commit pelo SHA completo. Confira o SHA-256 do arquivo baixado. O ramo de testes não altera o aviso da versão estável.
+
+Para uma futura publicação por GitHub Releases, abra um rascunho com uma tag referente ao commit verificado, use as notas do [histórico](CHANGELOG.md), marque o pré-lançamento se ainda houver testes pendentes e anexe apenas o APK assinado e seu SHA-256. A configuração de notas está em [release.yml](.github/release.yml). A publicação de um Release é independente da atualização da `main`.
+
+### Distribuição estável
+
 O mantenedor deve atualizar `versionCode` e `versionName` em [app/build.gradle](android/app/build.gradle), executar os testes e verificar a assinatura do APK com `apksigner verify --print-certs`. Compare o certificado com o da versão anterior. Somente depois substitua intencionalmente `android/IV-de-bolso.apk`. Atualize o link de download, a versão e o SHA-256 no README. Um link fixado em um commit precisa apontar para um commit que já contenha o novo binário.

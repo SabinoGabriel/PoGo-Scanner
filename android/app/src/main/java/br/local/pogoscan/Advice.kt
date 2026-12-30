@@ -10,9 +10,11 @@ data class Scan(
     /** Identifies this Pokemon forever: through power ups, evolutions, exports and backups. */
     val uid: String = "",
     val createdAt: Long = time,
-    val caught: String? = null
+    val caught: String? = null,
+    val pinned: Boolean = false,
+    val trashedAt: Long = 0
 ) {
-    private fun compatibleDate(read: Scan) = caught == null || read.caught == null || caught == read.caught
+    fun compatibleDate(read: Scan) = caught == null || read.caught == null || caught == read.caught
     private fun sameNumbers(read: Scan) = cp == read.cp && hp == read.hp && ivs == read.ivs && compatibleDate(read)
 
     fun formConflict(read: Scan, dex: Dex): Boolean {
@@ -37,7 +39,8 @@ data class Scan(
 
     /** This record with the numbers of the newer reading. Evolving changes the moves. */
     fun updatedWith(read: Scan) = refreshed(read).copy(species = read.species, cp = read.cp, hp = read.hp,
-        level = read.level, shadow = shadow || read.shadow, moves = read.moves ?: moves.takeIf { species == read.species })
+        level = read.level, shadow = shadow || read.shadow, pinned = pinned || read.pinned,
+        moves = read.moves ?: moves.takeIf { species == read.species })
 }
 
 enum class Verdict(val title: String) { KEEP("GUARDAR"), REVIEW("CONFERIR"), TRANSFER("CANDIDATO A TRANSFERIR") }
@@ -63,11 +66,12 @@ class Advisor(private val calc: Calc, private val minPercent: Int = 91, private 
         return out
     }
 
-    // Transfer suggestions: tested, but not shown in the app for now.
+    // A manual review is still required for characteristics the game does not expose here.
     fun advise(s: Species?, ivs: Ivs?, level: Double, shadow: Boolean): Advice {
         if (s == null || ivs == null) return Advice(Verdict.REVIEW, "espécie ou leitura não confirmada")
         s.protection?.let { return Advice(Verdict.KEEP, "$it: protegido") }
         if (shadow) return Advice(Verdict.KEEP, "sombroso: decida você")
+        if (ivs.total == 0) return Advice(Verdict.KEEP, "IV 0/0/0")
         if (ivs.percent >= minPercent) return Advice(Verdict.KEEP, "IV ${ivs.percent}%")
         val pvp = bestPvp(s, ivs, level)
         if (pvp != null && pvp.third.position <= maxRank)
@@ -77,11 +81,22 @@ class Advisor(private val calc: Calc, private val minPercent: Int = 91, private 
 
     /** Like [advise], but the best one of each species is always kept. */
     fun adviseAll(scans: List<Scan>): Map<Long, Advice> {
-        val result = scans.associate { it.id to advise(dex.byId[it.species], it.ivs, it.level, it.shadow) }.toMutableMap()
-        scans.groupBy { it.species }.forEach { (id, group) ->
-            if (dex.byId[id] != null && group.none { result[it.id]!!.verdict == Verdict.KEEP }) {
+        val active = scans.filter { it.trashedAt == 0L }
+        val result = active.associate {
+            val sp = dex.byId[it.species]
+            val moves = it.moves
+            it.id to when {
+                it.pinned -> Advice(Verdict.KEEP, "proteção manual")
+                sp != null && moves != null && (moves.fast in sp.elite || moves.charged.any { m -> m in sp.elite }) ->
+                    Advice(Verdict.KEEP, "golpe especial já aprendido")
+                else -> advise(sp, it.ivs, it.level, it.shadow)
+            }
+        }.toMutableMap()
+        active.groupBy { it.species }.forEach { (id, group) ->
+            if (dex.byId[id] != null) {
                 val best = group.maxWith(compareBy({ it.ivs.total }, { it.cp }))
-                result[best.id] = Advice(Verdict.KEEP, "o melhor que você tem desta espécie")
+                if (result.getValue(best.id).verdict == Verdict.TRANSFER)
+                    result[best.id] = Advice(Verdict.KEEP, "maior IV desta espécie")
             }
         }
         return result
@@ -95,12 +110,19 @@ class Advisor(private val calc: Calc, private val minPercent: Int = 91, private 
      */
     fun searches(transfer: List<Scan>, others: List<Scan>): List<Search> {
         fun dexOf(s: Scan) = dex.byId[s.species]?.dex
+        val (eligible, excluded) = transfer.partition { s ->
+            val sp = dex.byId[s.species]
+            sp != null && !s.pinned && s.trashedAt == 0L && !s.shadow && sp.protection == null &&
+                s.ivs.total > 0 && s.ivs.percent < minPercent &&
+                s.moves?.let { it.fast in sp.elite || it.charged.any { m -> m in sp.elite } } != true
+        }
+        val keepers = (others + excluded).groupBy { dexOf(it) }
         fun safe(batch: List<Scan>): Boolean {
             val d = batch.map(::dexOf).toSet(); val c = batch.map { it.cp }.toSet(); val h = batch.map { it.hp }.toSet()
-            return others.none { dexOf(it) in d && it.cp in c && it.hp in h }
+            return (d + setOf<Int?>(null)).none { id -> keepers[id].orEmpty().any { it.cp in c && it.hp in h } }
         }
         val batches = mutableListOf<MutableList<Scan>>()
-        for (scan in transfer.filter { dexOf(it) != null }.sortedBy(::dexOf)) {
+        for (scan in eligible.sortedBy(::dexOf)) {
             val last = batches.lastOrNull()
             if (last != null && last.size < 10 && safe(last + scan)) last.add(scan)
             else if (safe(listOf(scan))) batches.add(mutableListOf(scan))

@@ -21,13 +21,19 @@ Se houver outro APK, o botão **Baixar versão** abre o navegador. Se as notific
 
 ## Catalogar e conferir
 
-1. Ative **Ler e salvar sozinho, sem tocar** para registrar vários exemplares. Passe de um para outro com a avaliação aberta e espere o cartão atualizar. No modo manual, use **IV → Salvar**.
+1. Ative **Salvar sozinho** para registrar vários exemplares. Passe de um para outro com a avaliação aberta e espere o cartão atualizar. No modo manual, use **IV → Salvar**.
 2. Confira o PC, o PS máximo e os IVs de ataque, defesa e PS. Se houver dúvida de espécie ou forma, o app aguarda sua escolha antes de salvar. Use **Corrigir** no cartão ou **Minha coleção → exemplar → Corrigir espécie**. A correção mantém o registro e pede confirmação antes de remover golpes incompatíveis.
 3. Se aparecer **É outro**, confirme só quando houver dois exemplares distintos com os mesmos dados. Uma troca rápida pode passar despercebida. Compare a contagem com a quantidade de exemplares lidos.
 4. Após fortalecer ou evoluir, procure **Comparar com…**. Confira os dois registros antes de usar **É o mesmo: atualizar**. Isso mantém o identificador anterior. Se forem diferentes, mantenha os dois.
-5. Confira **Sombroso** em **Mais**. A leitura pode detectar o texto de purificação, mas não reconhece todos os ícones, trajes, brilhantes ou sortudos.
+5. Confira **Sombroso** na faixa ou em **Detalhes**. A leitura pode detectar o texto de purificação, mas não reconhece todos os ícones, trajes, brilhantes ou sortudos.
 
-### Ficha do Pokémon na 0.4.9-dev2
+### Faixa, arco e correção na 0.5.2
+
+Toque no aviso de leitura para examinar o resultado. Confira o estado **Sombroso** e abra os detalhes para consultar o nível, os golpes e as ligas. Quando faltar um atributo, use **Ver texto lido** para conferir as barras ou **Corrigir** para preencher os números manualmente. A combinação de espécie, PC, PS e IVs precisa ser possível. Confira no jogo antes de salvar.
+
+Em **Início → Ajustes**, escolha o tema, a exibição do arco e o nível máximo do arco. Use o limite de fortalecimento disponível no jogo. O nível é calculado pelos atributos. Um ponto compatível no arco confirma a estimativa. Uma divergência gera um aviso sem impedir a leitura. O alinhamento depende do aparelho e da área compartilhada.
+
+### Ficha do Pokémon
 
 Em **Minha coleção**, procure pelo nome, apelido ou PC exato e toque em um exemplar. A ficha reúne IVs, PC, PS, nível, captura e golpes. Os filtros e a ordenação continuam disponíveis na lista.
 
@@ -45,15 +51,15 @@ O desconto por troca só vale para determinadas evoluções. Uma troca muda o do
 
 ### Registrar os golpes
 
-Com o exemplar identificado e salvo, abra **Mais → Ler golpes**. Feche a avaliação e role até os ataques do mesmo Pokémon. Confirme o exemplar se o PC não estiver visível e indique se existe um segundo golpe carregado quando solicitado. Para corrigir, use **Minha coleção → exemplar → Informar golpes**.
+Com o exemplar identificado e salvo, abra **Detalhes → Ler golpes**. Feche a avaliação e role até os ataques do mesmo Pokémon. Confirme o exemplar se o PC não estiver visível e indique se existe um segundo golpe carregado quando solicitado. Para corrigir, use **Minha coleção → exemplar → Informar golpes**.
 
 Para começar com uma coleção grande, cadastre os IVs primeiro. Use **Hoje, incluindo golpes estimados** para identificar candidatos. Depois registre os golpes deles e recalcule em **Hoje, só com golpes confirmados**.
 
 ## Entender o PvP e os apelidos
 
-Em **Nomes para copiar**, escolha os modelos normal e PvP, o mínimo e as letras da liga. No cartão, toque em **Copiar nome**. Quando houver só o nome normal, ele é copiado diretamente. Cole o apelido no jogo manualmente.
+Em **Nomes para copiar**, escolha os modelos normal e PvP, o mínimo e as letras da liga. No cartão, toque em **Copiar**. Quando houver só o nome normal, ele é copiado diretamente. Cole o apelido no jogo manualmente.
 
-Na 0.4.9-dev2, abra **Montar por blocos** no modelo desejado. Cada toque adiciona um bloco ao final. Toque de novo para remover. Para mudar a ordem, remova e acrescente os blocos na sequência desejada ou edite o texto. Confira a prévia e o contador de 12 caracteres antes de salvar.
+Abra **Montar por blocos** no modelo desejado. Cada toque adiciona um bloco ao final. Toque de novo para remover. Para mudar a ordem, remova e acrescente os blocos na sequência desejada ou edite o texto. Confira a prévia e o contador de 12 caracteres antes de salvar.
 
 Um Charmander com IV 0/13/15 pode receber o nome `Chariz⁶²Ⓤ100`. A coleção continua registrando Charmander até que você atualize o exemplar.
 
@@ -78,22 +84,29 @@ O modelo padrão de PvP é `{nome}{iv^}{liga}{pvp}`. Troque `{pvp}` por `{pos}` 
 <a id="exportacao"></a>
 ## Exportação e restauração
 
-Abra **Minha coleção → Exportar, importar e busca**. Salve os arquivos fora do aplicativo. Ao abrir em uma planilha, use UTF-8, separador ponto e vírgula e trate `pokemon_id` como texto.
+Abra **Coleção → Exportar / importar**. Salve os arquivos fora do aplicativo. Ao abrir em uma planilha, use UTF-8, separador ponto e vírgula e trate `pokemon_id` como texto.
 
 | Arquivo | Conteúdo | Pode restaurar a coleção? |
 |---|---|---|
-| `colecao.csv` | Registros, datas, IVs, nível, espécie, estado sombroso, golpes cadastrados e identificador | Sim |
+| `colecao.csv` | Registros ativos com datas, IVs, nível, espécie, estado sombroso, proteção, golpes e identificador | Sim |
+| `lixeira.csv` | Registros arquivados localmente | Sim, voltam para a lixeira |
 | `pvp.csv` | Uma linha por estágio e liga elegível, com posição, nota e custos de fortalecimento | Não |
 | `reides.csv` | Até 20 atacantes por tipo | Não |
 | `reides-todos.csv` | Todos os atacantes classificados por tipo | Não |
 
-Use `pokemon_id` para relacionar as linhas das quatro exportações. No PvP, `percentual` compara o produto dos atributos com o melhor possível. Já `melhor_que_percentual` usa a posição no ranking e corresponde ao filtro de apelidos. Em reides, confira `golpes_confirmados` antes de comparar os atacantes.
+Use `pokemon_id` para relacionar as linhas das exportações. No PvP, `percentual` compara o produto dos atributos com o melhor possível. Já `melhor_que_percentual` usa a posição no ranking e corresponde ao filtro de apelidos. Em reides, confira `golpes_confirmados` antes de comparar os atacantes.
 
-Para restaurar, selecione **Importar coleção** e escolha o `colecao.csv` original. Registros com identificador já presente mantêm os dados do celular. Confira a quantidade importada e as linhas ignoradas. Preserve uma cópia sem edições antes de abrir em planilhas. O backup não inclui preferências. O arquivo `leitura.csv` do scanner Python tem outro formato.
+Para restaurar, selecione **Importar coleção** e escolha o `colecao.csv` original. Registros com identificador já presente mantêm os dados do celular. Confira a quantidade importada e as linhas ignoradas. Preserve uma cópia sem edições antes de abrir em planilhas. O backup não inclui preferências nem histórico. Para conservar os itens arquivados, exporte também a lixeira. O arquivo `leitura.csv` do scanner Python tem outro formato.
 
-### Datas da coleção na 0.4.9-dev2
+### Revisão e lixeira
 
-Antes de instalar, exporte seu CSV e guarde uma cópia. A 0.4.9-dev2 mantém o banco da 0.4.8-A (versão 4). Se você vier da 0.4.7, a migração ocorre ao abrir a coleção. O CSV conserva `data_ms` para a última leitura e inclui `cadastro_ms` e `pego_em` (AAAA-MM-DD). Para registros antigos, o horário existente é a melhor aproximação disponível do cadastro. Leituras sem data preservam a informação já salva. Datas de captura conhecidas e diferentes impedem a união automática.
+Em **Coleção → Lixeira**, consulte sugestões, motivos de reserva, possíveis duplicatas e protegidos. Uma coincidência de atributos não prova que dois registros são o mesmo exemplar. Confira as datas, os golpes e a forma. Abra a ficha para proteger um exemplar ou ver seu histórico. O histórico é local e não faz parte dos CSVs.
+
+Para trabalhar em lote, segure um item, marque os demais e abra **Ações**. Mover um item para a lixeira local retira o registro dos times e relatórios ativos. Abra **Lixeira local** para restaurar. A busca copiável apenas localiza possíveis candidatos no jogo. **Revise cada resultado antes de transferir.** A lixeira do app não desfaz uma transferência feita no Pokémon GO.
+
+### Datas e migração
+
+Exporte um backup antes de instalar. A 0.5.2 migra o banco para a versão 5 e mantém os identificadores. O CSV usa `data_ms` para a última leitura, `cadastro_ms` para o cadastro e `pego_em` para a captura. A importação aceita AAAA-MM-DD e DD/MM/AAAA. Uma data de captura inválida deixa o campo vazio. Leituras sem data preservam a informação anterior. Se o app mostrar duas datas diferentes, escolha **É o mesmo** para manter a data salva ou **É outro** para cadastrar um segundo exemplar.
 
 Se duas formas diferentes coincidirem em PC, PS e IVs, use **É o mesmo** para corrigir o exemplar mostrado ou **É outro** para cadastrar um novo. A escolha vale somente para aquele exemplar.
 
