@@ -23,7 +23,7 @@ class HistoryActivity : Activity() {
         val page = column("Minha coleção")
         setContentView(page)
         page.button("Exportar, importar e busca") { menu() }
-        search = EditText(this).apply { hint = "Buscar por nome"; isSingleLine = true }
+        search = EditText(this).apply { hint = "Buscar por nome, apelido ou PC"; isSingleLine = true }
         page.addView(search)
         filter = page.spinner(listOf("Todos", "Destaques", "Sombrosos", "Falta escolher a espécie", "Golpes não lidos")) { refresh() }
         order = page.spinner(listOf("Mais recentes", "Maior IV", "Maior PC", "Nome")) { refresh() }
@@ -57,7 +57,7 @@ class HistoryActivity : Activity() {
             4 -> s.moves == null
             else -> true
         }
-        shown = scans.filter { wanted(it) && (q in Dex.normalize(title(it)) || q in Dex.normalize(it.nameRead)) }
+        shown = scans.filter { wanted(it) && (q in Dex.normalize(title(it)) || q in Dex.normalize(it.nameRead) || q == it.cp.toString()) }
         shown = when (order.selectedItemPosition) {
             1 -> shown.sortedByDescending { it.ivs.total }
             2 -> shown.sortedByDescending { it.cp }
@@ -65,13 +65,12 @@ class HistoryActivity : Activity() {
             else -> shown
         }
         status.text = "${shown.size} de ${scans.size}"
-        list.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, shown.map {
-            "${title(it)}\nPC ${it.cp} · IV ${it.ivs} (${it.ivs.percent}%)" + (stars[it.id]?.takeIf { h -> h.isNotEmpty() }?.joinToString(" · ", "\n★ ") ?: "")
-        })
+        list.adapter = RecordAdapter(this, shown, stars, ::title)
     }
 
     private fun open(s: Scan) {
         val actions = mutableListOf<Pair<String, () -> Unit>>()
+        actions += "Corrigir dados" to { correctPanel(app, s) { fixed -> app.store.update(fixed); load() } }
         actions += "Ver análise completa" to { message(title(s), app.report.detail(s)) }
         app.dex.byId[s.species]?.let { species ->
             val guide = EvolutionGuide.describe(app.dex, species, s.ivs, s.shadow, s.level)
@@ -108,7 +107,7 @@ class HistoryActivity : Activity() {
             AlertDialog.Builder(this).setMessage("Excluir ${title(s)} da lista? O Pokémon no jogo não muda.")
                 .setPositiveButton("Excluir") { _, _ -> app.store.delete(s.id); load() }.setNegativeButton("Cancelar", null).show()
         }
-        AlertDialog.Builder(this).setTitle(title(s)).setItems(actions.map { it.first }.toTypedArray()) { _, i -> actions[i].second() }.show()
+        recordPanel(app, s, stars[s.id].orEmpty(), actions)
     }
 
     private fun editMoves(s: Scan, sp: Species) {

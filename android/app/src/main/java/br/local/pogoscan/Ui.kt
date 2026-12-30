@@ -45,10 +45,50 @@ fun Activity.editNames(app: App, onClose: () -> Unit = {}) {
             if (i > 0) field.setText(models[i - 1].second)
         }
         box.addView(field)
+        val blocks = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        val toggle = box.button("Montar por blocos") {}
+        toggle.setOnClickListener {
+            val open = blocks.visibility != View.VISIBLE
+            blocks.visibility = if (open) View.VISIBLE else View.GONE
+            toggle.text = if (open) "Recolher blocos" else "Montar por blocos"
+        }
+        box.addView(blocks)
+        val buttons = mutableMapOf<String, Button>()
+        for (pair in NameBlocks.labels.entries.chunked(2)) {
+            val row = LinearLayout(this)
+            blocks.addView(row)
+            for ((code, _) in pair) {
+                val chip = Button(this).apply {
+                    isAllCaps = false
+                    textSize = 14f
+                    minHeight = dp(44)
+                    setOnClickListener {
+                        field.setText(NameBlocks.toggle(field.text.toString(), code))
+                        field.setSelection(field.length())
+                    }
+                }
+                buttons[code] = chip
+                row.addView(chip, LinearLayout.LayoutParams(0,-2,1f).apply { setMargins(dp(2),dp(2),dp(2),dp(2)) })
+            }
+        }
+        fun updateBlocks() {
+            val template = Advisor.tidy(field.text.toString())
+            for ((code, chip) in buttons) {
+                val active = "{$code}" in template
+                val caption = NameBlocks.labels.getValue(code)
+                chip.text = (if (active) "− " else "+ ") + caption
+                chip.contentDescription = (if (active) "Remover " else "Adicionar ") + caption
+                chip.background = block(if (active) "#0E5A4C" else "#E3EFEA",12)
+                chip.setTextColor(Color.parseColor(if (active) "#FFFFFF" else "#0E5A4C"))
+            }
+        }
+        field.onChange(::updateBlocks)
+        updateBlocks()
         return field
     }
 
     title("Nome normal")
+    note("Toque nos blocos na ordem desejada. Toque de novo para remover. Você também pode editar o texto e os separadores.")
     val normal = field(listOf("Nome e IV pequeno" to "{nome}{iv^}", "Nome e IV" to "{nome}{iv}", "Forma e IV pequeno" to "{nome}{forma}{iv^}",
         "Ataque, defesa e PS" to "{nome}{adp}", "Sombroso, forma e IV" to "{nome}{s}{forma}{iv^}"), app.template)
     val normalPreview = preview()

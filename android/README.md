@@ -27,6 +27,14 @@ Se houver outro APK, o botão **Baixar versão** abre o navegador. Se as notific
 4. Após fortalecer ou evoluir, procure **Comparar com…**. Confira os dois registros antes de usar **É o mesmo: atualizar**. Isso mantém o identificador anterior. Se forem diferentes, mantenha os dois.
 5. Confira **Sombroso** em **Mais**. A leitura pode detectar o texto de purificação, mas não reconhece todos os ícones, trajes, brilhantes ou sortudos.
 
+### Ficha do Pokémon na 0.4.9-dev
+
+Em **Minha coleção**, procure pelo nome, apelido ou PC exato e toque em um exemplar. A ficha reúne IVs, PC, PS, nível, captura e golpes. Os filtros e a ordenação continuam disponíveis na lista.
+
+- **PvP por fase** compara a Grande Liga e a Ultraliga nas etapas que atingem a nota mínima de destaque e ainda cabem no limite de PC. Toque em **Calcular custo** para abrir a simulação com a fase e o nível da liga.
+- **Fortalecer e evoluir** permite escolher a fase e ajustar o nível de meio em meio ponto. Os atalhos de 1.500 e 2.500 PC buscam o maior nível permitido, até 50. O total soma os doces para fortalecer e evoluir. Se faltar o custo de uma etapa, o total fica a confirmar. A simulação não muda o exemplar.
+- **Corrigir dados** permite ajustar espécie, forma, PC, PS, IVs, data de captura e condição de sombroso. Use DD/MM/AAAA ou deixe a data em branco. Confira os valores antes de salvar. A correção preserva o identificador e a data de cadastro e pede confirmação se tiver de remover golpes incompatíveis.
+
 ### Como evoluir
 
 Na **Pokédex**, escolha a espécie e a forma para consultar os caminhos de evolução. Em **Minha coleção**, toque em um exemplar e escolha **Como evoluir** para ver também PC e PS estimados no nível e com os IVs atuais. A mesma seção aparece na análise completa.
@@ -44,6 +52,8 @@ Para começar com uma coleção grande, cadastre os IVs primeiro. Use **Hoje, in
 ## Entender o PvP e os apelidos
 
 Em **Nomes para copiar**, escolha os modelos normal e PvP, o mínimo e as letras da liga. No cartão, toque em **Copiar nome**. Quando houver só o nome normal, ele é copiado diretamente. Cole o apelido no jogo manualmente.
+
+Na 0.4.9-dev, abra **Montar por blocos** no modelo desejado. Cada toque adiciona um bloco ao final. Toque de novo para remover. Para mudar a ordem, remova e acrescente os blocos na sequência desejada ou edite o texto. Confira a prévia e o contador de 12 caracteres antes de salvar.
 
 Um Charmander com IV 0/13/15 pode receber o nome `Chariz⁶²Ⓤ100`. A coleção continua registrando Charmander até que você atualize o exemplar.
 

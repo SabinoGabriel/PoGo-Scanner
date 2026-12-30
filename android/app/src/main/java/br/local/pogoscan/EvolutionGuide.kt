@@ -4,7 +4,7 @@ package br.local.pogoscan
 object EvolutionGuide {
     private val trades = setOf("kadabra", "machoke", "graveler", "graveler_alolan", "haunter",
         "boldore", "gurdurr", "karrablast", "shelmet", "phantump")
-    private fun trade(s: Species) = s.id in trades || s.id.startsWith("pumpkaboo_")
+    fun trade(s: Species) = s.id in trades || s.id.startsWith("pumpkaboo_")
 
     private val items = buildMap {
         fun item(name: String, targets: String) = targets.split(" ").forEach { put(it, name) }
